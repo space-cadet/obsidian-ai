@@ -1,32 +1,25 @@
 # Agent Instructions
 
-Use the Memory Bank task hierarchy for project work. Check `memory-bank/tasks.md`,
-`memory-bank/activeContext.md`, `memory-bank/session_cache.md`, and the relevant
-task and implementation records before making changes. Update those records
-when implementation or acceptance status changes.
+Keep plugin behavior distinct from provider behavior. Test vault mutations with disposable notes and redact provider credentials.
 
-## Non-Interactive Shell Commands
+Consult relevant existing Memory Bank records for ongoing work. Use memory-bank/integrated-rules-v6.12.md for recordkeeping.
 
-Use non-interactive flags with file operations to avoid confirmation prompts.
+## Agent Skills & Docs
 
-```bash
-cp -f source dest
-mv -f source dest
-rm -f file
-rm -rf directory
-cp -rf source dest
-```
+### Issue Tracker
 
-Other commands that may prompt:
+Issues and specs live in GitHub Issues for `space-cadet/obsidian-ai`; use the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
-- `scp` - use `-o BatchMode=yes`
-- `ssh` - use `-o BatchMode=yes`
-- `apt-get` - use `-y`
-- `brew` - use `HOMEBREW_NO_AUTO_UPDATE=1`
+### Domain Docs
+
+Single-context layout: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
+Use non-interactive commands where appropriate. Preserve existing files unless replacement is intended.
+
 
 ## Session Completion
 
-Before handing work off:
+When handing off implementation work:
 
 1. Update the relevant Memory Bank task and session records.
 2. Run the relevant quality checks when code changed.
