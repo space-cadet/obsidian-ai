@@ -241,27 +241,108 @@ describe("SessionPickerModal select mode", () => {
 		expect(screen.queryByRole("menu")).toBeNull();
 	});
 
-	it("Select all selects every chat even when a search filter is active", () => {
-		const onExport = vi.fn();
-		renderPicker({ onExport });
-		fireEvent.click(screen.getByRole("button", { name: "Select chats" }));
-		fireEvent.change(screen.getByPlaceholderText("Search chat history…"), {
-			target: { value: "Second" },
-		});
-		fireEvent.click(screen.getByRole("button", { name: "Select all 2" }));
-		expect(screen.getByText(/2 selected/)).toBeTruthy();
-		chooseFormat("Export selected chats", "Export as JSON");
-		expect(onExport.mock.calls[0][0]).toHaveLength(2);
-		expect(onExport.mock.calls[0][2]).toBe("all");
-	});
+	describe("Select all follows the filters", () => {
+		const tagged: ChatSession[] = [
+			{
+				...savedSession,
+				id: "t1",
+				title: "Tagged one",
+				updatedAt: 9,
+				tags: ["work"],
+			},
+			{
+				...savedSession,
+				id: "t2",
+				title: "Tagged two",
+				updatedAt: 8,
+				tags: ["work"],
+			},
+			{
+				...savedSession,
+				id: "p1",
+				title: "Personal",
+				updatedAt: 7,
+				tags: ["home"],
+			},
+		];
 
-	it("offers Select shown for just the filtered chats", () => {
-		renderPicker();
-		fireEvent.click(screen.getByRole("button", { name: "Select chats" }));
-		fireEvent.change(screen.getByPlaceholderText("Search chat history…"), {
-			target: { value: "Second" },
+		function enterSelectMode() {
+			renderPicker({ sessions: tagged });
+			fireEvent.click(
+				screen.getByRole("button", { name: "Select chats" }),
+			);
+		}
+
+		it("selects only the chats shown under the active tag filter", () => {
+			enterSelectMode();
+			fireEvent.click(
+				screen.getByRole("button", { name: /Filter sessions by tag/ }),
+			);
+			fireEvent.click(screen.getByRole("option", { name: /work/ }));
+			fireEvent.click(
+				screen.getByRole("button", { name: "Select all 2" }),
+			);
+			expect(screen.getByText(/2 selected/)).toBeTruthy();
+			expect(screen.queryByText(/hidden by filter/)).toBeNull();
 		});
-		fireEvent.click(screen.getByRole("button", { name: "Select shown 1" }));
-		expect(screen.getByText(/1 selected/)).toBeTruthy();
+
+		it("selects only the chats matching the search box", () => {
+			enterSelectMode();
+			fireEvent.change(
+				screen.getByPlaceholderText("Search chat history…"),
+				{
+					target: { value: "personal" },
+				},
+			);
+			fireEvent.click(
+				screen.getByRole("button", { name: "Select all 1" }),
+			);
+			expect(screen.getByText(/1 selected/)).toBeTruthy();
+		});
+
+		it("exports only the shown chats, and counts selected chats a filter hides", () => {
+			const onExport = vi.fn();
+			renderPicker({ sessions: tagged, onExport });
+			fireEvent.click(
+				screen.getByRole("button", { name: "Select chats" }),
+			);
+			fireEvent.click(
+				screen.getByRole("button", { name: /Filter sessions by tag/ }),
+			);
+			fireEvent.click(screen.getByRole("option", { name: /work/ }));
+			fireEvent.click(
+				screen.getByRole("button", { name: "Select all 2" }),
+			);
+			chooseFormat("Export selected chats", "Export as JSON");
+			expect(
+				onExport.mock.calls[0][0].map((c: ChatSession) => c.id).sort(),
+			).toEqual(["t1", "t2"]);
+			expect(onExport.mock.calls[0][2]).toBe("multiple");
+			// Switch the filter: earlier selections stay but are reported as hidden.
+			fireEvent.click(
+				screen.getByRole("button", { name: /Filter sessions by tag/ }),
+			);
+			fireEvent.click(screen.getByRole("option", { name: /home/ }));
+			expect(screen.getByText(/2 selected/)).toBeTruthy();
+			expect(screen.getByText(/2 hidden by filter/)).toBeTruthy();
+			// Clear only toggles what is shown.
+			fireEvent.click(
+				screen.getByRole("button", { name: "Select all 1" }),
+			);
+			expect(screen.getByText(/3 selected/)).toBeTruthy();
+		});
+
+		it("calls the export scope all only when every chat is selected", () => {
+			const onExport = vi.fn();
+			renderPicker({ sessions: tagged, onExport });
+			fireEvent.click(
+				screen.getByRole("button", { name: "Select chats" }),
+			);
+			fireEvent.click(
+				screen.getByRole("button", { name: "Select all 3" }),
+			);
+			chooseFormat("Export selected chats", "Export as Markdown");
+			expect(onExport.mock.calls[0][2]).toBe("all");
+		});
 	});
 });

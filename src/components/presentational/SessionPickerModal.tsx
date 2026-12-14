@@ -631,21 +631,22 @@ const SessionPickerModal: React.FC<SessionPickerModalProps> = ({
 		(sum, session) => sum + sessionMessageCount(session),
 		0,
 	);
-	// "Select all" always means every saved chat, whatever the search or tag
-	// filter shows; "Select shown" covers just the filtered list.
-	const everyChatSelected =
-		allSorted.length > 0 &&
-		allSorted.every((session) => selectedIds.has(session.id));
-	const filterIsActive = visibleSessions.length !== allSorted.length;
+	// "Select all" means every chat currently shown, so it follows both the
+	// tag filter and the search box. Chats selected earlier and now hidden by
+	// a filter stay selected; the count says how many are hidden.
 	const allShownSelected =
 		visibleSessions.length > 0 &&
 		visibleSessions.every((session) => selectedIds.has(session.id));
-	const setSelection = (targets: ChatSession[], selected: boolean) =>
+	const shownIds = new Set(visibleSessions.map((session) => session.id));
+	const hiddenSelectedCount = selectedSessions.filter(
+		(session) => !shownIds.has(session.id),
+	).length;
+	const toggleShownSelection = () =>
 		setSelectedIds((previous) => {
 			const next = new Set(previous);
-			for (const session of targets) {
-				if (selected) next.add(session.id);
-				else next.delete(session.id);
+			for (const session of visibleSessions) {
+				if (allShownSelected) next.delete(session.id);
+				else next.add(session.id);
 			}
 			return next;
 		});
@@ -1175,6 +1176,12 @@ const SessionPickerModal: React.FC<SessionPickerModalProps> = ({
 					>
 						<span className="chat-history-selection-count">
 							{selectedSessions.length} selected
+							{hiddenSelectedCount > 0 && (
+								<span className="chat-history-selection-meta">
+									{" "}
+									({hiddenSelectedCount} hidden by filter)
+								</span>
+							)}
 							{selectedSessions.length > 0 && (
 								<span className="chat-history-selection-meta">
 									{" "}
@@ -1183,31 +1190,15 @@ const SessionPickerModal: React.FC<SessionPickerModalProps> = ({
 								</span>
 							)}
 						</span>
-						<button
-							type="button"
-							className="chat-history-header-button"
-							onClick={() =>
-								setSelection(allSorted, !everyChatSelected)
-							}
-						>
-							{everyChatSelected
-								? "Clear all"
-								: "Select all " + allSorted.length}
-						</button>
-						{filterIsActive && visibleSessions.length > 0 && (
+						{visibleSessions.length > 0 && (
 							<button
 								type="button"
 								className="chat-history-header-button"
-								onClick={() =>
-									setSelection(
-										visibleSessions,
-										!allShownSelected,
-									)
-								}
+								onClick={toggleShownSelection}
 							>
 								{allShownSelected
-									? "Unselect shown"
-									: "Select shown " + visibleSessions.length}
+									? "Clear"
+									: "Select all " + visibleSessions.length}
 							</button>
 						)}
 						{renderBulkFormatMenu(

@@ -3,6 +3,31 @@
 Notable user-facing changes are recorded here. Dates reflect the project release
 records; unreleased development notes remain in the Memory Bank.
 
+## [Unreleased]
+
+### Added
+
+- Select chats in Chat History to copy or export several at once, with Select
+  all following the tag filter and search box.
+- Import chats from JSON, JSONL or Markdown exports: pick several files from
+  the vault list, and confirm what to do with chats that already exist.
+- "Export chats…" and "Import chats…" in the chat menu and command palette.
+- Export folder setting for chat, settings and diagnostics exports.
+- Markdown exports include YAML frontmatter with the chat id, dates and tags.
+
+### Changed
+
+- Copy and Export format menus follow the app theme.
+- Memory export saves into the vault instead of downloading a file.
+
+### Fixed
+
+- Exporting several or all chats no longer writes empty chats for chats you
+  have not opened in the current session; chats whose messages cannot be read
+  are listed in a notice and skipped on import.
+- Exporting twice on the same day no longer fails for diagnostics, and export
+  retries only when the file name is already taken.
+
 ## [1.10.1] - 2026-10-31
 
 ### Fixed

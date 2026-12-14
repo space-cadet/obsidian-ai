@@ -1,6 +1,13 @@
 # Session Cache
 
-*Last Updated: 2026-12-14 18:57:49 IST*
+*Last Updated: 2026-12-14 19:06:36 IST*
+
+## 2026-12-14 — T79 Select all follows filters
+
+- "Select all N" selects the chats shown under the tag filter and search box;
+  selected chats hidden by a filter stay selected and are counted. Branch
+  `claude/export-unhydrated-chats`, PR open. See [T79](tasks/T79.md) and
+  [chat-archive](implementation-details/chat-archive.md).
 
 ## 2026-12-14 — T79 Markdown frontmatter
 
@@ -15,8 +22,8 @@
 ## 2026-12-14 — T79 review follow-ups
 
 - Themed Copy/Export format menus; import picker opens instantly, scans in the
-  background, multi-select; duplicate-chat confirmation; Select all ignores the
-  search filter. 769/769 tests, build pass.
+  background, multi-select; duplicate-chat confirmation; Select all follows the
+  tag filter and search box (corrected 2026-12-14). Tests and build pass.
 
 ## 2026-12-14 — T79 chat export/import consolidation
 

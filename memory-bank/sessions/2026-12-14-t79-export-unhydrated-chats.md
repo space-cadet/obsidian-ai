@@ -1,7 +1,7 @@
 # Session 2026-12-14 — T79 export of unopened chats
 
 *Created: 2026-12-14 18:07:23 IST*
-*Last Updated: 2026-12-14 18:57:49 IST*
+*Last Updated: 2026-12-14 19:06:36 IST*
 
 ## Focus Task
 T79: Export Unopened (Index-Only) Chats with Messages
@@ -43,7 +43,7 @@ T79: Export Unopened (Index-Only) Chats with Messages
 
 ## Review follow-ups — 2026-12-14
 - Themed format menus, instant multi-select import picker with scan cache,
-  duplicate confirmation, Select all ignoring filters. Verified with a
+  duplicate confirmation, Select all (later corrected, below). Verified with a
   Playwright render of Chat History (dark desktop, light mobile).
 - tsc, 769/769 tests, production build pass.
 
@@ -57,5 +57,14 @@ T79: Export Unopened (Index-Only) Chats with Messages
 - User asked for export metadata in YAML frontmatter. Added
   `chatArchive/frontmatter.ts` (write + read); `parseMarkdown.ts` uses it.
 
+## Select all correction — 2026-12-14
+- The user clarified that Select all respects the search filter but not the tag
+  filter. Earlier misreading (Select all ignoring filters) reverted: "Select all
+  N" now follows tag and search; hidden selected chats are counted.
+- Memory Bank updated: T79 rewritten, new chat-archive implementation note,
+  `settings-export-import.md` and registry dependencies refreshed, CHANGELOG
+  Unreleased entry added. Branch `claude/export-unhydrated-chats`, PR opened.
+
 ## Next Steps
-- Live check in Obsidian; user decision on consolidating export/import UI.
+- Live check in Obsidian (desktop and mobile).
+- Review and merge the PR; consider a Super Chat importer update.
