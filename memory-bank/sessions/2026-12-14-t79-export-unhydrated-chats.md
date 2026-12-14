@@ -1,7 +1,7 @@
 # Session 2026-12-14 — T79 export of unopened chats
 
 *Created: 2026-12-14 18:07:23 IST*
-*Last Updated: 2026-12-14 18:11:46 IST*
+*Last Updated: 2026-12-14 18:28:44 IST*
 
 ## Focus Task
 T79: Export Unopened (Index-Only) Chats with Messages
@@ -34,6 +34,12 @@ T79: Export Unopened (Index-Only) Chats with Messages
 - Audited export/import entry points at the user's request; findings in chat
   (no code changes for consolidation yet).
 - tsc pass; 88 files, 726/726 tests; build pass.
+
+## Consolidation — 2026-12-14
+- User approved both phases. Built `src/chatArchive/`, Select mode in Chat
+  History, Import…, commands, Export folder setting; removed the Export dialog.
+- Added `.claude/skills/code-change-schematic` for before/after schematics.
+- Model switched from Opus to Sonnet mid-session at the user's request.
 
 ## Next Steps
 - Live check in Obsidian; user decision on consolidating export/import UI.

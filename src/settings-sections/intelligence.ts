@@ -6,6 +6,7 @@ import { createSection } from "./helpers";
 import { createSliderWithValue } from "./helpers";
 import AIPruneModal from "../components/presentational/AIPruneModal";
 import { MemoryOptimizer } from "../intelligence/MemoryOptimizer";
+import { saveToVault } from "../chatArchive/saveToVault";
 
 export function renderIntelligenceSection(
 	containerEl: HTMLElement,
@@ -96,20 +97,24 @@ export function renderIntelligenceSection(
 
 	new Setting(sectionEl)
 		.setName("Legacy memory backup retention")
-		.setDesc("Number of timestamped legacy memory backups to retain. Fixed recovery backups are always kept.")
+		.setDesc(
+			"Number of timestamped legacy memory backups to retain. Fixed recovery backups are always kept.",
+		)
 		.addDropdown((dropdown) => {
 			dropdown
 				.addOption("0", "Off")
 				.addOption("10", "10 generations")
 				.addOption("20", "20 generations")
 				.addOption("50", "50 generations")
-				.setValue(String(plugin.settings.intelligence.memoryBackupRetention))
+				.setValue(
+					String(plugin.settings.intelligence.memoryBackupRetention),
+				)
 				.onChange(async (value) => {
-					plugin.settings.intelligence.memoryBackupRetention = Number(value);
+					plugin.settings.intelligence.memoryBackupRetention =
+						Number(value);
 					await saveSettings();
 				});
-		})
-		;
+		});
 
 	new Setting(sectionEl)
 		.setName("Persona file path")
@@ -163,10 +168,17 @@ export function renderIntelligenceSection(
 			.setDesc(
 				"Sessions with fewer messages than this will be skipped. " +
 					"Prevents summarizing trivial conversations.",
-			)
-			;
-		createSliderWithValue(minMessagesSetting, { value: plugin.settings.intelligence.autoSummarizeMinMessages, min: 2, max: 20, step: 1,
-			onChange: async (value) => { plugin.settings.intelligence.autoSummarizeMinMessages = value; await saveSettings(); } });
+			);
+		createSliderWithValue(minMessagesSetting, {
+			value: plugin.settings.intelligence.autoSummarizeMinMessages,
+			min: 2,
+			max: 20,
+			step: 1,
+			onChange: async (value) => {
+				plugin.settings.intelligence.autoSummarizeMinMessages = value;
+				await saveSettings();
+			},
+		});
 	}
 
 	new Setting(sectionEl)
@@ -292,16 +304,13 @@ export function renderIntelligenceSection(
 		}
 		try {
 			const entries = await plugin.personaLoader.memoryStore.list();
-			const blob = new Blob([JSON.stringify(entries, null, 2)], {
-				type: "application/json",
-			});
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement("a");
-			a.href = url;
-			a.download = `obsidian-ai-memory-${new Date().toISOString().split("T")[0]}.json`;
-			a.click();
-			URL.revokeObjectURL(url);
-			new Notice(`Exported ${entries.length} memories to JSON.`);
+			const path = await saveToVault(
+				plugin.app.vault,
+				plugin.settings.exportFolder,
+				`obsidian-ai-memory-${new Date().toISOString().split("T")[0]}.json`,
+				JSON.stringify(entries, null, 2),
+			);
+			new Notice(`Exported ${entries.length} memories to ${path}.`);
 		} catch (e: any) {
 			new Notice(`Export failed: ${e.message}`);
 		}
@@ -335,16 +344,13 @@ export function renderIntelligenceSection(
 				);
 			}
 			lines.push("");
-			const blob = new Blob([lines.join("\n")], {
-				type: "text/markdown",
-			});
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement("a");
-			a.href = url;
-			a.download = `obsidian-ai-memory-${new Date().toISOString().split("T")[0]}.md`;
-			a.click();
-			URL.revokeObjectURL(url);
-			new Notice(`Exported ${entries.length} memories to Markdown.`);
+			const path = await saveToVault(
+				plugin.app.vault,
+				plugin.settings.exportFolder,
+				`obsidian-ai-memory-${new Date().toISOString().split("T")[0]}.md`,
+				lines.join("\n"),
+			);
+			new Notice(`Exported ${entries.length} memories to ${path}.`);
 		} catch (e: any) {
 			new Notice(`Export failed: ${e.message}`);
 		}

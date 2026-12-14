@@ -1,3 +1,4 @@
+import type React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import SessionPickerModal from "../presentational/SessionPickerModal";
@@ -132,5 +133,88 @@ describe("SessionPickerModal", () => {
 
 		expect(screen.getByText("3 messages — open to view")).toBeTruthy();
 		expect(screen.queryByText("No messages")).toBeNull();
+	});
+});
+
+describe("SessionPickerModal select mode", () => {
+	const second: ChatSession = {
+		...savedSession,
+		id: "second",
+		title: "Second chat",
+		updatedAt: 5,
+	};
+
+	function renderPicker(
+		props: Partial<React.ComponentProps<typeof SessionPickerModal>> = {},
+	) {
+		return render(
+			<SessionPickerModal
+				sessions={[savedSession, second]}
+				activeSessionId={null}
+				onLoad={vi.fn()}
+				onDelete={vi.fn()}
+				onRename={vi.fn()}
+				onClose={vi.fn()}
+				onCopy={vi.fn()}
+				onExport={vi.fn()}
+				onImport={vi.fn()}
+				{...props}
+			/>,
+		);
+	}
+
+	it("offers Import and routes it to the shared flow", () => {
+		const onImport = vi.fn();
+		renderPicker({ onImport });
+		fireEvent.click(screen.getByRole("button", { name: /Import/ }));
+		expect(onImport).toHaveBeenCalledOnce();
+	});
+
+	it("bulk exports the selected chats with the chosen format", () => {
+		const onExport = vi.fn();
+		renderPicker({ onExport });
+		fireEvent.click(screen.getByRole("button", { name: /Select/ }));
+		fireEvent.click(screen.getByLabelText("Select Saved chat"));
+		expect(screen.getByText(/1 selected/)).toBeTruthy();
+		fireEvent.change(screen.getByLabelText("Export selected chats"), {
+			target: { value: "jsonl" },
+		});
+		expect(onExport).toHaveBeenCalledWith(
+			[savedSession],
+			"jsonl",
+			"multiple",
+		);
+	});
+
+	it("marks the scope as all when every chat is selected", () => {
+		const onCopy = vi.fn();
+		const onExport = vi.fn();
+		renderPicker({ onCopy, onExport });
+		fireEvent.click(screen.getByRole("button", { name: /Select/ }));
+		fireEvent.click(screen.getByRole("button", { name: /Select all 2/ }));
+		fireEvent.change(screen.getByLabelText("Export selected chats"), {
+			target: { value: "md" },
+		});
+		expect(onExport.mock.calls[0][0]).toHaveLength(2);
+		expect(onExport.mock.calls[0][2]).toBe("all");
+		fireEvent.change(screen.getByLabelText("Copy selected chats"), {
+			target: { value: "json" },
+		});
+		expect(onCopy.mock.calls[0][0]).toHaveLength(2);
+	});
+
+	it("opens already in select mode when asked and leaves it with Done", () => {
+		renderPicker({ initialSelectMode: true });
+		expect(screen.getByLabelText("Select Saved chat")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: /Done/ }));
+		expect(screen.queryByLabelText("Select Saved chat")).toBeNull();
+	});
+
+	it("keeps per-row export working for a single chat", () => {
+		const onExport = vi.fn();
+		renderPicker({ onExport });
+		const select = screen.getAllByLabelText("Export Saved chat")[0];
+		fireEvent.change(select, { target: { value: "md" } });
+		expect(onExport).toHaveBeenCalledWith([savedSession], "md");
 	});
 });

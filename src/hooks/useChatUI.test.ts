@@ -16,7 +16,7 @@ describe("useChatUI", () => {
 		it("starts with all modals closed", () => {
 			const { result } = renderHook(() => useChatUI());
 			expect(result.current.showSessionPicker).toBe(false);
-			expect(result.current.showExportModal).toBe(false);
+			expect(result.current.historySelectMode).toBe(false);
 			expect(result.current.showContextPicker).toBe(false);
 		});
 
@@ -28,12 +28,14 @@ describe("useChatUI", () => {
 			expect(result.current.showSessionPicker).toBe(false);
 		});
 
-		it("opens and closes export modal", () => {
+		it("opens history in select mode for export and resets on close", () => {
 			const { result } = renderHook(() => useChatUI());
-			act(() => result.current.openExportModal());
-			expect(result.current.showExportModal).toBe(true);
-			act(() => result.current.closeExportModal());
-			expect(result.current.showExportModal).toBe(false);
+			act(() => result.current.openHistoryForExport());
+			expect(result.current.showSessionPicker).toBe(true);
+			expect(result.current.historySelectMode).toBe(true);
+			act(() => result.current.closeSessionPicker());
+			expect(result.current.showSessionPicker).toBe(false);
+			expect(result.current.historySelectMode).toBe(false);
 		});
 
 		it("opens and closes context picker", () => {

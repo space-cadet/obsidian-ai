@@ -1,6 +1,13 @@
 # Session Cache
 
-*Last Updated: 2026-12-14 18:11:46 IST*
+*Last Updated: 2026-12-14 18:28:44 IST*
+
+## 2026-12-14 — T79 chat export/import consolidation
+
+- `src/chatArchive/` is the one home for chat serialize/parse/save; Chat History
+  has Import…, Select, bulk Copy/Export; Export dialog removed; commands and an
+  Export folder setting added. Skill: `.claude/skills/code-change-schematic`.
+- See [T79](tasks/T79.md).
 
 ## 2026-12-14 — T79 export of unopened chats
 

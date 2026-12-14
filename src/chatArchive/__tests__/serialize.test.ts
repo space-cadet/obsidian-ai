@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatSession } from "../../types";
 import { DEFAULT_SETTINGS } from "../../settings";
-import { serializeChatExport, serializeToJSON } from "../exportChat";
+import { serializeChatExport, serializeToJSON } from "../serialize";
 
 const session: ChatSession = {
 	id: "session-1",

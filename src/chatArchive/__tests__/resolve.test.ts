@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ChatSession } from "../../types";
-import {
-	describeExportFailures,
-	resolveSessionsForExport,
-	serializeChatExport,
-} from "../exportChat";
+import { describeExportFailures, resolveSessionsForExport } from "../resolve";
+import { serializeChatExport } from "../serialize";
 
 function msg(id: string, content: string): ChatMessage {
 	return { id, role: "user", content, timestamp: 1 };

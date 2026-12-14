@@ -31,3 +31,7 @@ When handing off implementation work:
 
 Use the project package scripts for builds and tests. Redirect verbose output to
 a temporary log and inspect concise diagnostics when a command fails.
+
+## Limits
+
+Do not add limits on file sizes, entry or result counts, listing or search depth, text or token length, image dimensions, retries, or timeouts unless the user asks for them. Prefer paging, streaming, or loading on demand over a cap. When a limit is unavoidable (a provider's hard API limit, or protection against crashes or running out of memory), state it in your reply and make it a named constant or a setting with a clear default. When the limit is reached, report it to the user or model (e.g. "showing 25 of 1,240"), never truncate silently.

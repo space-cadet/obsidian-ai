@@ -3,7 +3,7 @@ import {
 	describeSkippedImports,
 	parseSessionArchive,
 	parseSessionArchiveDetailed,
-} from "../importChat";
+} from "../parse";
 
 const good = {
 	id: "good",
