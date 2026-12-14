@@ -1,4 +1,18 @@
+import { parseFrontmatter, type ChatFrontmatter } from "./frontmatter";
+
 type SessionRecord = Record<string, unknown>;
+
+export interface MarkdownSkipped {
+	id?: string;
+	title: string;
+	expectedMessages?: number;
+}
+
+export interface MarkdownParseResult {
+	records: SessionRecord[];
+	/** Chats the exporter flagged as missing their messages. */
+	skipped: MarkdownSkipped[];
+}
 
 const MESSAGE_HEADING =
 	/^### \d+\. (👤 User|🤖 Assistant)([^\n]*)\n\*([^\n*]+)\*[ \t]*\n/gm;
@@ -56,6 +70,7 @@ function buildSession(
 	title: string,
 	section: string,
 	fallbackTitle: string,
+	meta: ChatFrontmatter = {},
 ): SessionRecord | null {
 	const firstMessage = section.search(/^### \d+\. (👤 User|🤖 Assistant)/m);
 	const header =
@@ -63,46 +78,80 @@ function buildSession(
 	const messages = parseMessages(
 		firstMessage === -1 ? "" : section.slice(firstMessage),
 	);
-	if (messages.length === 0 && !header.includes("*Messages:*")) return null;
+	if (
+		messages.length === 0 &&
+		!header.includes("*Messages:*") &&
+		!meta.messagesUnavailable
+	)
+		return null;
 	const stamps = messages.map((message) => message.timestamp as number);
+	const created =
+		meta.created ?? (stamps.length ? Math.min(...stamps) : Date.now());
 	const record: SessionRecord = {
-		id: crypto.randomUUID(),
-		title: title.trim() || fallbackTitle,
-		createdAt: stamps.length ? Math.min(...stamps) : Date.now(),
-		updatedAt: stamps.length ? Math.max(...stamps) : Date.now(),
+		// Without a stored id the importer assigns a fresh one.
+		...(meta.id ? { id: meta.id } : { id: crypto.randomUUID() }),
+		title: title.trim() || meta.title || fallbackTitle,
+		createdAt: created,
+		updatedAt:
+			meta.updated ?? (stamps.length ? Math.max(...stamps) : created),
 		messages,
 	};
-	const tags = parseTags(header);
-	if (tags) record.tags = tags;
+	const tags = meta.tags ?? parseTags(header);
+	if (tags?.length) record.tags = tags;
+	if (meta.messageCount !== undefined)
+		record.messageCount = meta.messageCount;
 	return record;
 }
 
 /**
  * Read Chat Lab's own Markdown chat export (single chat or "Exported Chat
- * Sessions"). Markdown carries no ids or tool-call structure, so every chat
- * gets a fresh id and tool blocks stay as plain text in the message.
- * Returns [] for Markdown that is not a chat export.
+ * Sessions"). Exports written with frontmatter keep their chat ids, dates and
+ * tags; older ones get fresh ids and dates taken from their messages. Tool
+ * blocks stay as plain text in the message. Returns no records for Markdown
+ * that is not a chat export.
  */
 export function parseMarkdownRecords(
 	text: string,
 	fallbackTitle: string,
-): SessionRecord[] {
-	const source = text.replace(/^﻿/, "").replace(/\r\n/g, "\n");
+): MarkdownParseResult {
+	const normalized = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+	const {
+		single,
+		sessions: metas,
+		body: source,
+	} = parseFrontmatter(normalized);
+	const result: MarkdownParseResult = { records: [], skipped: [] };
+	const add = (record: SessionRecord | null, meta: ChatFrontmatter) => {
+		if (!record) return;
+		if (meta.messagesUnavailable)
+			result.skipped.push({
+				id: meta.id,
+				title: String(record.title),
+				expectedMessages: meta.messageCount,
+			});
+		else result.records.push(record);
+	};
+
 	const sessionHeadings = [...source.matchAll(SESSION_HEADING)];
 	if (sessionHeadings.length > 0) {
-		return sessionHeadings
-			.map((heading, index) => {
-				const start = (heading.index ?? 0) + heading[0].length;
-				const end = sessionHeadings[index + 1]?.index ?? source.length;
-				return buildSession(
+		sessionHeadings.forEach((heading, index) => {
+			const start = (heading.index ?? 0) + heading[0].length;
+			const end = sessionHeadings[index + 1]?.index ?? source.length;
+			const meta = metas[index] ?? {};
+			add(
+				buildSession(
 					heading[1],
 					trimSeparator(source.slice(start, end)),
 					fallbackTitle,
-				);
-			})
-			.filter((record): record is SessionRecord => record !== null);
+					meta,
+				),
+				meta,
+			);
+		});
+		return result;
 	}
+	const meta = single ?? {};
 	const title = source.match(/^# (.+)$/m)?.[1] ?? "";
-	const record = buildSession(title, source, fallbackTitle);
-	return record ? [record] : [];
+	add(buildSession(title, source, fallbackTitle, meta), meta);
+	return result;
 }

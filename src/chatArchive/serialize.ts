@@ -1,6 +1,7 @@
 import { ChatSession, ChatMessage } from "../types";
 import type { DebugTelemetrySettings } from "../settings";
 import { MESSAGES_UNAVAILABLE_FIELD } from "./resolve";
+import { buildFrontmatter } from "./frontmatter";
 
 export type ExportScope = "single" | "multiple" | "all";
 export type ExportFormat = "md" | "json" | "jsonl";
@@ -285,6 +286,7 @@ export function serializeToMarkdown(
 ): string {
 	if (scope === "single" && sessions.length === 1) {
 		return (
+			buildFrontmatter(sessions, true) +
 			sessionToMarkdown(sessions[0]) +
 			debugTelemetryToMarkdown(sessions, options)
 		);
@@ -299,7 +301,13 @@ export function serializeToMarkdown(
 			return `## Session ${idx + 1}: ${title}\n\n*Created:* ${formatDate(session.createdAt)}  \n*Messages:* ${messageCountLabel(session)}${tags}\n\n${session.messages.map((m, i) => messageToMarkdown(m, i)).join("\n---\n\n")}`;
 		})
 		.join("\n\n---\n\n");
-	return header + body + debugTelemetryToMarkdown(sessions, options) + "\n";
+	return (
+		buildFrontmatter(sessions, false) +
+		header +
+		body +
+		debugTelemetryToMarkdown(sessions, options) +
+		"\n"
+	);
 }
 
 /** --- JSON export --- */

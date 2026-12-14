@@ -183,8 +183,8 @@ export function parseSessionArchiveRecords(
 ): ParsedSessionArchive {
 	if (!text.trim()) throw new Error("The selected file is empty.");
 	if (!looksLikeJson(text)) {
-		const records = parseMarkdownRecords(text, fallbackTitle);
-		if (records.length === 0)
+		const { records, skipped } = parseMarkdownRecords(text, fallbackTitle);
+		if (records.length === 0 && skipped.length === 0)
 			throw new Error(
 				"This file is not a Chat Lab chat export (JSON, JSONL or Markdown).",
 			);
@@ -192,7 +192,7 @@ export function parseSessionArchiveRecords(
 			sessions: records.map((record) =>
 				sanitizeSession(record, undefined, fallbackTitle),
 			),
-			skipped: [],
+			skipped,
 		};
 	}
 	try {

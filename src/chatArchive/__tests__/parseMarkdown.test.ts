@@ -54,11 +54,13 @@ describe("Markdown import", () => {
 			agentName: "Helper",
 			isError: true,
 		});
-		expect(chat.createdAt).toBe(Date.UTC(2026, 0, 1, 10));
-		expect(chat.updatedAt).toBe(Date.UTC(2026, 0, 1, 10, 5));
+		// Frontmatter carries the real id and dates, not values guessed from messages.
+		expect(chat.id).toBe("a");
+		expect(chat.createdAt).toBe(Date.UTC(2026, 0, 1));
+		expect(chat.updatedAt).toBe(Date.UTC(2026, 0, 2));
 	});
 
-	it("reads a multi-chat Markdown export as separate chats with fresh ids", () => {
+	it("reads a multi-chat Markdown export as separate chats keeping their ids", () => {
 		const md = serializeToMarkdown(
 			[session("a", "First"), session("b", "Second", ["t"])],
 			"multiple",
@@ -67,8 +69,11 @@ describe("Markdown import", () => {
 		expect(sessions.map((s) => s.title)).toEqual(["First", "Second"]);
 		expect(sessions.map((s) => s.messages.length)).toEqual([2, 2]);
 		expect(sessions[1].tags).toEqual(["t"]);
-		expect(new Set(sessions.map((s) => s.id)).size).toBe(2);
-		expect(sessions.map((s) => s.id)).not.toContain("a");
+		expect(sessions.map((s) => s.id)).toEqual(["a", "b"]);
+		expect(sessions.map((s) => s.createdAt)).toEqual([
+			Date.UTC(2026, 0, 1),
+			Date.UTC(2026, 0, 1),
+		]);
 	});
 
 	it("rejects Markdown that is not a chat export", () => {
@@ -80,5 +85,72 @@ describe("Markdown import", () => {
 	it("still reads JSON after the Markdown check", () => {
 		const json = JSON.stringify({ sessions: [session("a", "J")] });
 		expect(parseSessionArchiveDetailed(json).sessions).toHaveLength(1);
+	});
+
+	it("writes machine-readable YAML frontmatter that Obsidian shows as properties", () => {
+		const single = serializeToMarkdown(
+			[session("a", 'Say "hi": now', ["x"])],
+			"single",
+		);
+		expect(
+			single.startsWith(
+				'---\nchatlab: 1\nid: "a"\ntitle: "Say \\"hi\\": now"\n',
+			),
+		).toBe(true);
+		expect(single).toContain('created: "2026-01-01T00:00:00.000Z"');
+		expect(single).toContain("messageCount: 2");
+		expect(single).toContain('tags: ["x"]');
+		const multi = serializeToMarkdown(
+			[session("a", "A"), session("b", "B")],
+			"multiple",
+		);
+		expect(multi.startsWith("---\nchatlab: 1\nexportedAt: ")).toBe(true);
+		expect(multi).toContain('\nsessions:\n  - {"id":"a","title":"A"');
+	});
+
+	it("keeps a title with quotes and colons intact through frontmatter", () => {
+		const md = serializeToMarkdown(
+			[session("a", 'Say "hi": now')],
+			"single",
+		);
+		expect(parseSessionArchiveDetailed(md).sessions[0].title).toBe(
+			'Say "hi": now',
+		);
+	});
+
+	it("skips chats exported without messages, like JSON does", () => {
+		const gone = {
+			...session("g", "Unreadable"),
+			messages: [],
+			messageCount: 9,
+			_messagesUnavailable: true,
+		} as unknown as ChatSession;
+		const md = serializeToMarkdown(
+			[session("a", "Fine"), gone],
+			"multiple",
+		);
+		const { sessions, skipped } = parseSessionArchiveDetailed(md);
+		expect(sessions.map((s) => s.id)).toEqual(["a"]);
+		expect(skipped).toEqual([
+			{ id: "g", title: "Unreadable", expectedMessages: 9 },
+		]);
+	});
+
+	it("still reads older Markdown exports that have no frontmatter", () => {
+		const md = serializeToMarkdown([session("a", "Old style")], "single");
+		const legacy = md.slice(md.indexOf("# Old style"));
+		const { sessions } = parseSessionArchiveDetailed(legacy);
+		expect(sessions[0].title).toBe("Old style");
+		expect(sessions[0].id).not.toBe("a");
+		expect(sessions[0].messages).toHaveLength(2);
+		expect(sessions[0].createdAt).toBe(Date.UTC(2026, 0, 1, 10));
+	});
+
+	it("does not treat unrelated frontmatter as a chat export", () => {
+		expect(() =>
+			parseSessionArchiveDetailed(
+				"---\ntags: [a]\n---\n# Note\n\nText\n",
+			),
+		).toThrow(/not a Chat Lab chat export/);
 	});
 });

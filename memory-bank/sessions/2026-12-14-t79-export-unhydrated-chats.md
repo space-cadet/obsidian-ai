@@ -1,7 +1,7 @@
 # Session 2026-12-14 — T79 export of unopened chats
 
 *Created: 2026-12-14 18:07:23 IST*
-*Last Updated: 2026-12-14 18:51:42 IST*
+*Last Updated: 2026-12-14 18:57:49 IST*
 
 ## Focus Task
 T79: Export Unopened (Index-Only) Chats with Messages
@@ -52,6 +52,10 @@ T79: Export Unopened (Index-Only) Chats with Messages
   and cache; list = vault files with json/jsonl/md extension, newest first.
 - Added Markdown chat import so listed `.md` exports work. Non-chat `.md` notes
   appear in the list and fail with a per-file message if chosen.
+
+## Markdown frontmatter — 2026-12-14
+- User asked for export metadata in YAML frontmatter. Added
+  `chatArchive/frontmatter.ts` (write + read); `parseMarkdown.ts` uses it.
 
 ## Next Steps
 - Live check in Obsidian; user decision on consolidating export/import UI.

@@ -1,6 +1,11 @@
 # Session Cache
 
-*Last Updated: 2026-12-14 18:51:42 IST*
+*Last Updated: 2026-12-14 18:57:49 IST*
+
+## 2026-12-14 — T79 Markdown frontmatter
+
+- Markdown exports now start with YAML frontmatter (id, dates, tags, counts);
+  import keeps ids/dates/tags and skips unavailable chats. See [T79](tasks/T79.md).
 
 ## 2026-12-14 — T79 name-only import list
 
