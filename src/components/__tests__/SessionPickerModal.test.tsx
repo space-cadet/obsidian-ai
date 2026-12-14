@@ -136,6 +136,21 @@ describe("SessionPickerModal", () => {
 	});
 });
 
+function chooseFormat(triggerLabel: string, itemLabel: string) {
+	const trigger = screen.getByRole("button", { name: triggerLabel });
+	expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+	fireEvent.click(trigger);
+	const item = screen
+		.getAllByRole("menuitem")
+		.find(
+			(element) =>
+				element.querySelector(".chat-format-menu-item-label")
+					?.textContent === itemLabel,
+		);
+	expect(item).toBeTruthy();
+	fireEvent.click(item as HTMLElement);
+}
+
 describe("SessionPickerModal select mode", () => {
 	const second: ChatSession = {
 		...savedSession,
@@ -166,19 +181,17 @@ describe("SessionPickerModal select mode", () => {
 	it("offers Import and routes it to the shared flow", () => {
 		const onImport = vi.fn();
 		renderPicker({ onImport });
-		fireEvent.click(screen.getByRole("button", { name: /Import/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Import chats" }));
 		expect(onImport).toHaveBeenCalledOnce();
 	});
 
 	it("bulk exports the selected chats with the chosen format", () => {
 		const onExport = vi.fn();
 		renderPicker({ onExport });
-		fireEvent.click(screen.getByRole("button", { name: /Select/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Select chats" }));
 		fireEvent.click(screen.getByLabelText("Select Saved chat"));
 		expect(screen.getByText(/1 selected/)).toBeTruthy();
-		fireEvent.change(screen.getByLabelText("Export selected chats"), {
-			target: { value: "jsonl" },
-		});
+		chooseFormat("Export selected chats", "Export as JSONL");
 		expect(onExport).toHaveBeenCalledWith(
 			[savedSession],
 			"jsonl",
@@ -190,31 +203,65 @@ describe("SessionPickerModal select mode", () => {
 		const onCopy = vi.fn();
 		const onExport = vi.fn();
 		renderPicker({ onCopy, onExport });
-		fireEvent.click(screen.getByRole("button", { name: /Select/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Select chats" }));
 		fireEvent.click(screen.getByRole("button", { name: /Select all 2/ }));
-		fireEvent.change(screen.getByLabelText("Export selected chats"), {
-			target: { value: "md" },
-		});
+		chooseFormat("Export selected chats", "Export as Markdown");
 		expect(onExport.mock.calls[0][0]).toHaveLength(2);
 		expect(onExport.mock.calls[0][2]).toBe("all");
-		fireEvent.change(screen.getByLabelText("Copy selected chats"), {
-			target: { value: "json" },
-		});
+		chooseFormat("Copy selected chats", "Copy as JSON");
 		expect(onCopy.mock.calls[0][0]).toHaveLength(2);
 	});
 
 	it("opens already in select mode when asked and leaves it with Done", () => {
 		renderPicker({ initialSelectMode: true });
 		expect(screen.getByLabelText("Select Saved chat")).toBeTruthy();
-		fireEvent.click(screen.getByRole("button", { name: /Done/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Done selecting" }));
 		expect(screen.queryByLabelText("Select Saved chat")).toBeNull();
 	});
 
 	it("keeps per-row export working for a single chat", () => {
 		const onExport = vi.fn();
 		renderPicker({ onExport });
-		const select = screen.getAllByLabelText("Export Saved chat")[0];
-		fireEvent.change(select, { target: { value: "md" } });
+		chooseFormat("Export Saved chat", "Export as Markdown");
 		expect(onExport).toHaveBeenCalledWith([savedSession], "md");
+	});
+
+	it("shows a themed menu, not a native select, and closes on Escape", () => {
+		const { container } = renderPicker();
+		expect(
+			container.querySelector(".chat-session-actions select"),
+		).toBeNull();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Copy Saved chat" }),
+		);
+		const menu = screen.getByRole("menu");
+		expect(menu.className).toContain("chat-format-menu");
+		expect(within(menu).getAllByRole("menuitem")).toHaveLength(3);
+		fireEvent.keyDown(menu, { key: "Escape" });
+		expect(screen.queryByRole("menu")).toBeNull();
+	});
+
+	it("Select all selects every chat even when a search filter is active", () => {
+		const onExport = vi.fn();
+		renderPicker({ onExport });
+		fireEvent.click(screen.getByRole("button", { name: "Select chats" }));
+		fireEvent.change(screen.getByPlaceholderText("Search chat history…"), {
+			target: { value: "Second" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Select all 2" }));
+		expect(screen.getByText(/2 selected/)).toBeTruthy();
+		chooseFormat("Export selected chats", "Export as JSON");
+		expect(onExport.mock.calls[0][0]).toHaveLength(2);
+		expect(onExport.mock.calls[0][2]).toBe("all");
+	});
+
+	it("offers Select shown for just the filtered chats", () => {
+		renderPicker();
+		fireEvent.click(screen.getByRole("button", { name: "Select chats" }));
+		fireEvent.change(screen.getByPlaceholderText("Search chat history…"), {
+			target: { value: "Second" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Select shown 1" }));
+		expect(screen.getByText(/1 selected/)).toBeTruthy();
 	});
 });

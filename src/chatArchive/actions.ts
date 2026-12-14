@@ -1,4 +1,5 @@
-import { FuzzySuggestModal, Notice, TFile } from "obsidian";
+import { Notice } from "obsidian";
+import type { TFile } from "obsidian";
 import type { App } from "obsidian";
 import type { ChatMessage, ChatSession, StoredChatData } from "../types";
 import type { ObsidianAISettings } from "../settings";
@@ -14,12 +15,15 @@ import {
 	describeSkippedImports,
 	makeImportedSessionsUnique,
 	parseSessionArchiveDetailed,
+	type SkippedImportSession,
 } from "./parse";
 import {
-	isChatExportCandidate,
-	summarizeChatExport,
-	type ChatExportSummary,
-} from "./detect";
+	planImport,
+	type ConfirmDuplicates,
+	type ParsedImportFile,
+} from "./importPlan";
+import { ChatImportModal } from "../modals/ChatImportModal";
+import { promptDuplicates } from "../modals/ImportDuplicatesModal";
 import { saveToVault } from "./saveToVault";
 
 /** The plugin surface chat export/import needs (kept narrow for tests). */
@@ -116,52 +120,41 @@ export async function exportChats(
 	}
 }
 
-export interface ChatExportFile {
-	file: TFile;
-	summary: ChatExportSummary;
-}
-
-/** Every chat export in the vault, with its chat count. No cap. */
-export async function findChatExportFiles(app: App): Promise<ChatExportFile[]> {
-	const candidates = app.vault.getFiles().filter(isChatExportCandidate);
-	const found = await Promise.all(
-		candidates.map(async (file) => {
-			try {
-				const summary = summarizeChatExport(
-					await app.vault.cachedRead(file),
-				);
-				return summary ? { file, summary } : null;
-			} catch {
-				return null;
-			}
-		}),
-	);
-	return found
-		.filter((entry): entry is ChatExportFile => entry !== null)
-		.sort((a, b) => b.file.stat.mtime - a.file.stat.mtime);
-}
-
-export function describeChatExportFile({ summary }: ChatExportFile): string {
-	const parts = [plural(summary.chats, "chat")];
-	if (summary.skipped) parts.push(`${summary.skipped} without messages`);
-	return parts.join(", ");
-}
-
-/** Import one saved-chat archive, keeping existing sessions intact. */
-export async function importChatsFromFile(
+/** Import the chats in the selected files. Duplicates (ids already in the
+	vault, deleted from it, or repeated across files) need a decision first. */
+export async function importChatsFromFiles(
 	host: ChatArchiveHost,
-	file: TFile,
+	files: TFile[],
+	confirmDuplicates: ConfirmDuplicates = (info) =>
+		promptDuplicates(host.app, info),
 ): Promise<number> {
 	try {
-		const content = await host.app.vault.read(file);
-		const { sessions: imported, skipped } = parseSessionArchiveDetailed(
-			content,
-			file.basename,
+		const parsed: ParsedImportFile[] = [];
+		const failures: string[] = [];
+		for (const file of files) {
+			try {
+				const { sessions, skipped } = parseSessionArchiveDetailed(
+					await host.app.vault.read(file),
+					file.basename,
+				);
+				parsed.push({ name: file.name, sessions, skipped });
+			} catch (error) {
+				failures.push(`${file.name}: ${(error as Error).message}`);
+			}
+		}
+		if (failures.length)
+			new Notice(
+				`Could not import ${plural(failures.length, "file")}:\n${failures.join("\n")}`,
+				10000,
+			);
+		if (parsed.length === 0) return 0;
+		const skipped: SkippedImportSession[] = parsed.flatMap(
+			(f) => f.skipped,
 		);
 		const skippedNote = describeSkippedImports(skipped);
+
 		let existingIds: Set<string>;
-		let currentData: Awaited<ReturnType<typeof host.loadChatData>> | null =
-			null;
+		let currentData: StoredChatData | null = null;
 		if (host.sessionState) {
 			const owner = host.sessionState;
 			await owner.initialize();
@@ -177,29 +170,59 @@ export async function importChatsFromFile(
 			]);
 		}
 
-		const { sessions, copiedIdCount } = makeImportedSessionsUnique(
-			imported,
-			existingIds,
-		);
+		const plan = planImport(parsed, existingIds);
+		let toAdd = plan.fresh;
+		let copiedIdCount = 0;
+		if (plan.duplicates.length > 0) {
+			const choice = await confirmDuplicates({
+				duplicates: plan.duplicates,
+				freshCount: plan.fresh.length,
+			});
+			if (choice === "cancel") {
+				new Notice("Import cancelled. No chats were added.");
+				return 0;
+			}
+			if (choice === "copies") {
+				const unique = makeImportedSessionsUnique(
+					parsed.flatMap((f) => f.sessions),
+					existingIds,
+				);
+				toAdd = unique.sessions;
+				copiedIdCount = unique.copiedIdCount;
+			}
+		}
+		if (toAdd.length === 0) {
+			new Notice(
+				plan.duplicates.length
+					? `Nothing imported: all ${plural(plan.duplicates.length, "chat")} already exist.`
+					: "Nothing to import.",
+				6000,
+			);
+			if (skippedNote) new Notice(`⚠ ${skippedNote}`, 10000);
+			return 0;
+		}
 
 		if (host.sessionState) {
-			for (const session of sessions)
-				host.sessionState.addSession(session);
+			for (const session of toAdd) host.sessionState.addSession(session);
 			await host.sessionState.flush();
 		} else {
 			if (!currentData)
 				throw new Error("Could not load current saved chats.");
 			await host.saveChatData({
 				...currentData,
-				sessions: [...currentData.sessions, ...sessions],
+				sessions: [...currentData.sessions, ...toAdd],
 			});
 		}
+		const skippedDuplicates =
+			plan.duplicates.length > 0 && copiedIdCount === 0
+				? ` (${plural(plan.duplicates.length, "duplicate")} skipped)`
+				: "";
 		new Notice(
-			`Imported ${plural(sessions.length, "saved chat")}${copiedIdCount ? ` (${copiedIdCount} added as copies)` : ""}.`,
+			`Imported ${plural(toAdd.length, "saved chat")}${copiedIdCount ? ` (${copiedIdCount} added as copies)` : ""}${skippedDuplicates}.`,
 			5000,
 		);
 		if (skippedNote) new Notice(`⚠ ${skippedNote}`, 10000);
-		return sessions.length;
+		return toAdd.length;
 	} catch (error) {
 		new Notice(`Chat import failed: ${(error as Error).message}`, 6000);
 		return 0;
@@ -208,39 +231,16 @@ export async function importChatsFromFile(
 
 /**
  * Shared "Import chats…" flow for Chat History, the chat menu, the command
- * palette and Settings: lists every chat export in the vault (Obsidian's
- * native fuzzy picker) and imports the chosen file.
+ * palette and Settings. The picker opens immediately and fills in as the
+ * vault is scanned; several files can be imported at once.
  */
-export async function pickAndImportChats(
+export function pickAndImportChats(
 	host: ChatArchiveHost,
 	onImported?: (count: number) => void,
-): Promise<void> {
-	const files = await findChatExportFiles(host.app);
-	if (files.length === 0) {
-		new Notice(
-			"No saved-chat JSON or JSONL exports found in the vault.",
-			5000,
-		);
-		return;
-	}
-	// Defined lazily so modules importing this file don't need the class at
-	// load time (test mocks of "obsidian" omit FuzzySuggestModal).
-	class ChatExportPicker extends FuzzySuggestModal<ChatExportFile> {
-		getItems(): ChatExportFile[] {
-			return files;
-		}
-		getItemText(item: ChatExportFile): string {
-			return `${item.file.path} · ${describeChatExportFile(item)}`;
-		}
-		onChooseItem(item: ChatExportFile): void {
-			void importChatsFromFile(host, item.file).then((count) => {
-				if (count > 0) onImported?.(count);
-			});
-		}
-	}
-	const picker = new ChatExportPicker(host.app);
-	picker.setPlaceholder(
-		`Choose a chat export to import (${plural(files.length, "file")} found)`,
-	);
-	picker.open();
+): void {
+	new ChatImportModal(host.app, (files) => {
+		void importChatsFromFiles(host, files).then((count) => {
+			if (count > 0) onImported?.(count);
+		});
+	}).open();
 }

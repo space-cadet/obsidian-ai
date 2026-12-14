@@ -1,6 +1,12 @@
 # Session Cache
 
-*Last Updated: 2026-12-14 18:28:44 IST*
+*Last Updated: 2026-12-14 18:46:41 IST*
+
+## 2026-12-14 — T79 review follow-ups
+
+- Themed Copy/Export format menus; import picker opens instantly, scans in the
+  background, multi-select; duplicate-chat confirmation; Select all ignores the
+  search filter. 769/769 tests, build pass.
 
 ## 2026-12-14 — T79 chat export/import consolidation
 

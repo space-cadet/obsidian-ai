@@ -7,6 +7,7 @@ import {
 import { normalizeSessionTags } from "../../lib/sessionTags";
 import type { ExportFormat, ExportScope } from "../../chatArchive";
 import { ObsidianIcon } from "../ObsidianIcon";
+import FormatMenu from "./FormatMenu";
 
 interface SessionPickerModalProps {
 	sessions: ChatSession[];
@@ -29,12 +30,6 @@ interface SessionPickerModalProps {
 	initialSelectMode?: boolean;
 	onUpdateTags?: (sessionId: string, tags: string[]) => void;
 }
-
-const FORMAT_OPTIONS: { value: ExportFormat; label: string }[] = [
-	{ value: "md", label: "Markdown" },
-	{ value: "json", label: "JSON" },
-	{ value: "jsonl", label: "JSONL" },
-];
 
 interface SessionTagManagerProps {
 	session: ChatSession;
@@ -566,36 +561,16 @@ const SessionPickerModal: React.FC<SessionPickerModalProps> = ({
 		kind: "copy" | "export",
 	) => {
 		const isCopy = kind === "copy";
-		const actionLabel = isCopy ? "Copy" : "Export";
 		const handler = isCopy ? onCopy : onExport;
-		const icon = isCopy ? "copy" : "download";
+		const action = isCopy ? "Copy" : "Export";
 		return (
-			<label
-				className="chat-session-action-select"
-				title={actionLabel + " session"}
-			>
-				<ObsidianIcon icon={icon} size={16} />
-				<span className="sr-only">{actionLabel} session</span>
-				<select
-					defaultValue=""
-					aria-label={actionLabel + " " + getSessionTitle(session)}
-					onClick={(event) => event.stopPropagation()}
-					onChange={(event) => {
-						const format = event.target.value as ExportFormat;
-						if (format) handler?.([session], format);
-						event.target.value = "";
-					}}
-				>
-					<option value="" disabled>
-						Choose format
-					</option>
-					{FORMAT_OPTIONS.map((option) => (
-						<option key={option.value} value={option.value}>
-							{actionLabel} {option.label}
-						</option>
-					))}
-				</select>
-			</label>
+			<FormatMenu
+				variant="icon"
+				action={action}
+				label={action + " " + getSessionTitle(session)}
+				title={action + " session"}
+				onSelect={(format) => handler?.([session], format)}
+			/>
 		);
 	};
 
@@ -613,60 +588,39 @@ const SessionPickerModal: React.FC<SessionPickerModalProps> = ({
 		setSelectedIds(new Set());
 	};
 
-	/** Bulk Copy ▾ / Export ▾ in the selection bar: same native-select
-		pattern as the per-row menus so it follows the Obsidian theme. */
+	/** Bulk Copy / Export in the selection bar. */
 	const renderBulkFormatMenu = (
 		kind: "copy" | "export",
 		targets: ChatSession[],
 		scope: ExportScope,
 	) => {
 		const isCopy = kind === "copy";
-		const actionLabel = isCopy ? "Copy" : "Export";
 		const handler = isCopy ? onCopy : onExport;
 		if (!handler) return null;
+		const action = isCopy ? "Copy" : "Export";
 		const disabled = targets.length === 0;
 		return (
-			<label
-				className={
-					"chat-history-bulk-select" + (isCopy ? "" : " mod-cta")
-				}
-				aria-disabled={disabled}
+			<FormatMenu
+				variant="labelled"
+				action={action}
+				primary={!isCopy}
+				disabled={disabled}
+				label={action + " selected chats"}
 				title={
 					disabled
 						? "Select chats first"
-						: actionLabel +
+						: action +
 							" " +
 							targets.length +
 							" selected chat" +
 							(targets.length === 1 ? "" : "s")
 				}
-			>
-				<ObsidianIcon icon={isCopy ? "copy" : "download"} size={16} />
-				<span>{actionLabel}</span>
-				<ObsidianIcon icon="chevron-down" size={14} />
-				<select
-					defaultValue=""
-					disabled={disabled}
-					aria-label={actionLabel + " selected chats"}
-					onChange={(event) => {
-						const format = event.target.value as ExportFormat;
-						if (format) {
-							if (isCopy) onCopy?.(targets, format);
-							else onExport?.(targets, format, scope);
-						}
-						event.target.value = "";
-					}}
-				>
-					<option value="" disabled>
-						Choose format
-					</option>
-					{FORMAT_OPTIONS.map((option) => (
-						<option key={option.value} value={option.value}>
-							{actionLabel} as {option.label}
-						</option>
-					))}
-				</select>
-			</label>
+				onSelect={(format) =>
+					isCopy
+						? onCopy?.(targets, format)
+						: onExport?.(targets, format, scope)
+				}
+			/>
 		);
 	};
 
@@ -677,9 +631,24 @@ const SessionPickerModal: React.FC<SessionPickerModalProps> = ({
 		(sum, session) => sum + sessionMessageCount(session),
 		0,
 	);
-	const allVisibleSelected =
+	// "Select all" always means every saved chat, whatever the search or tag
+	// filter shows; "Select shown" covers just the filtered list.
+	const everyChatSelected =
+		allSorted.length > 0 &&
+		allSorted.every((session) => selectedIds.has(session.id));
+	const filterIsActive = visibleSessions.length !== allSorted.length;
+	const allShownSelected =
 		visibleSessions.length > 0 &&
 		visibleSessions.every((session) => selectedIds.has(session.id));
+	const setSelection = (targets: ChatSession[], selected: boolean) =>
+		setSelectedIds((previous) => {
+			const next = new Set(previous);
+			for (const session of targets) {
+				if (selected) next.add(session.id);
+				else next.delete(session.id);
+			}
+			return next;
+		});
 	const bulkScope: ExportScope =
 		selectedSessions.length === allSorted.length ? "all" : "multiple";
 
@@ -705,6 +674,7 @@ const SessionPickerModal: React.FC<SessionPickerModalProps> = ({
 								className="chat-history-header-button"
 								onClick={onImport}
 								title="Import chats from a JSON or JSONL export in the vault"
+								aria-label="Import chats"
 							>
 								<ObsidianIcon icon="file-input" size={16} />
 								<span>Import…</span>
@@ -718,6 +688,11 @@ const SessionPickerModal: React.FC<SessionPickerModalProps> = ({
 									(selectMode ? " is-active" : "")
 								}
 								aria-pressed={selectMode}
+								aria-label={
+									selectMode
+										? "Done selecting"
+										: "Select chats"
+								}
 								onClick={() =>
 									selectMode
 										? exitSelectMode()
@@ -1212,21 +1187,29 @@ const SessionPickerModal: React.FC<SessionPickerModalProps> = ({
 							type="button"
 							className="chat-history-header-button"
 							onClick={() =>
-								setSelectedIds((previous) => {
-									const next = new Set(previous);
-									for (const session of visibleSessions) {
-										if (allVisibleSelected)
-											next.delete(session.id);
-										else next.add(session.id);
-									}
-									return next;
-								})
+								setSelection(allSorted, !everyChatSelected)
 							}
 						>
-							{allVisibleSelected
-								? "Clear"
-								: "Select all " + visibleSessions.length}
+							{everyChatSelected
+								? "Clear all"
+								: "Select all " + allSorted.length}
 						</button>
+						{filterIsActive && visibleSessions.length > 0 && (
+							<button
+								type="button"
+								className="chat-history-header-button"
+								onClick={() =>
+									setSelection(
+										visibleSessions,
+										!allShownSelected,
+									)
+								}
+							>
+								{allShownSelected
+									? "Unselect shown"
+									: "Select shown " + visibleSessions.length}
+							</button>
+						)}
 						{renderBulkFormatMenu(
 							"copy",
 							selectedSessions,
