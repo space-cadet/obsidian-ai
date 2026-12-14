@@ -144,7 +144,7 @@ export function renderExportImportSection(
 	new Setting(sectionEl)
 		.setName("Import saved chats")
 		.setDesc(
-			"Import Chat History JSON or JSONL exports. Existing sessions with matching IDs are kept; imported chats are added as separate copies.",
+			"Import Chat History exports (JSON, JSONL or Markdown). Pick files from the list; they are read only after you choose them. Existing chats are kept, and duplicates are confirmed first.",
 		)
 		.addButton((button) => {
 			button.setButtonText("Import chats…").onClick(() => {

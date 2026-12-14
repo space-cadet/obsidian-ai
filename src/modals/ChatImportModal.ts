@@ -1,25 +1,16 @@
 import { Modal } from "obsidian";
 import type { App, TFile } from "obsidian";
-import {
-	describeChatExportFile,
-	scanChatExportFiles,
-	type ChatExportFile,
-} from "../chatArchive/scan";
+import { describeImportFile, listImportableFiles } from "../chatArchive/scan";
 
 /**
- * "Import chats…" picker. Opens immediately; chat exports found in the vault
- * appear as they are classified, so a big vault never blocks the dialog.
- * Several files can be ticked and imported together.
+ * "Import chats…" picker. Lists the vault's JSON, JSONL and Markdown files
+ * straight from Obsidian's file index; nothing is read until the user has
+ * chosen files and pressed Import. Several files can be imported together.
  */
 export class ChatImportModal extends Modal {
-	private entries = new Map<string, ChatExportFile>();
+	private files: TFile[] = [];
 	private selected = new Set<string>();
 	private query = "";
-	private scanning = true;
-	private checked = 0;
-	private total = 0;
-	private closed = false;
-	private renderQueued = false;
 	private statusEl!: HTMLElement;
 	private listEl!: HTMLElement;
 	private countEl!: HTMLElement;
@@ -37,10 +28,12 @@ export class ChatImportModal extends Modal {
 		const { contentEl, modalEl } = this;
 		modalEl.addClass("chat-import-modal");
 		contentEl.empty();
+		this.files = listImportableFiles(this.app);
+
 		contentEl.createEl("h2", { text: "Import chats" });
 		contentEl.createEl("p", {
 			cls: "chat-import-intro",
-			text: "Choose one or more saved-chat JSON or JSONL exports from this vault. Existing chats are never overwritten.",
+			text: "Choose one or more chat exports (JSON, JSONL or Markdown) from this vault. Files are only read after you press Import, and existing chats are never overwritten.",
 		});
 
 		const search = contentEl.createEl("input", {
@@ -66,13 +59,10 @@ export class ChatImportModal extends Modal {
 		this.selectAllBtn = footer.createEl("button", { text: "Select all" });
 		this.selectAllBtn.addEventListener("click", () => {
 			const everySelected =
-				this.entries.size > 0 &&
-				[...this.entries.keys()].every((path) =>
-					this.selected.has(path),
-				);
+				this.files.length > 0 &&
+				this.files.every((file) => this.selected.has(file.path));
 			if (everySelected) this.selected.clear();
-			else
-				for (const path of this.entries.keys()) this.selected.add(path);
+			else for (const file of this.files) this.selected.add(file.path);
 			this.render();
 		});
 		this.countEl = footer.createSpan({ cls: "chat-import-count" });
@@ -85,110 +75,67 @@ export class ChatImportModal extends Modal {
 			cls: "mod-cta",
 		});
 		this.importBtn.addEventListener("click", () => {
-			const files = [...this.selected]
-				.map((path) => this.entries.get(path)?.file)
-				.filter((file): file is TFile => !!file);
-			if (files.length === 0) return;
+			const chosen = this.files.filter((file) =>
+				this.selected.has(file.path),
+			);
+			if (chosen.length === 0) return;
 			this.close();
-			this.onSubmit(files);
+			this.onSubmit(chosen);
 		});
 
 		this.render();
-		void scanChatExportFiles(this.app, {
-			isCancelled: () => this.closed,
-			onFound: (entry) => {
-				this.entries.set(entry.file.path, entry);
-				this.queueRender();
-			},
-			onProgress: (checked, total) => {
-				this.checked = checked;
-				this.total = total;
-				this.queueRender();
-			},
-		}).then(() => {
-			this.scanning = false;
-			this.render();
-		});
 	}
 
 	onClose(): void {
-		this.closed = true;
 		this.contentEl.empty();
 	}
 
-	private queueRender(): void {
-		if (this.renderQueued || this.closed) return;
-		this.renderQueued = true;
-		window.requestAnimationFrame(() => {
-			this.renderQueued = false;
-			this.render();
-		});
-	}
-
 	private render(): void {
-		if (this.closed || !this.listEl) return;
-		const visible = [...this.entries.values()]
-			.filter((entry) =>
-				this.query
-					? entry.file.path.toLowerCase().includes(this.query)
-					: true,
-			)
-			.sort((a, b) => b.file.stat.mtime - a.file.stat.mtime);
+		const visible = this.query
+			? this.files.filter((file) =>
+					file.path.toLowerCase().includes(this.query),
+				)
+			: this.files;
 
 		this.listEl.empty();
-		for (const entry of visible) {
+		for (const file of visible) {
 			const row = this.listEl.createEl("label", {
 				cls: "chat-import-row",
 			});
 			const box = row.createEl("input", { type: "checkbox" });
-			box.checked = this.selected.has(entry.file.path);
+			box.checked = this.selected.has(file.path);
 			box.addEventListener("change", () => {
-				if (box.checked) this.selected.add(entry.file.path);
-				else this.selected.delete(entry.file.path);
+				if (box.checked) this.selected.add(file.path);
+				else this.selected.delete(file.path);
 				this.updateFooter();
 			});
 			const text = row.createDiv({ cls: "chat-import-row-text" });
-			text.createDiv({
-				cls: "chat-import-row-name",
-				text: entry.file.name,
-			});
-			const folder = entry.file.parent?.path;
+			text.createDiv({ cls: "chat-import-row-name", text: file.name });
 			text.createDiv({
 				cls: "chat-import-row-meta",
-				text:
-					(folder && folder !== "/" ? folder + " · " : "") +
-					describeChatExportFile(entry),
+				text: describeImportFile(file),
 			});
 		}
 
-		if (this.scanning) {
-			this.statusEl.setText(
-				this.total > 0
-					? `Scanning vault… ${this.checked} of ${this.total} JSON files checked, ${this.entries.size} chat export${this.entries.size === 1 ? "" : "s"} found`
-					: "Scanning vault…",
-			);
-		} else if (this.entries.size === 0) {
-			this.statusEl.setText(
-				"No saved-chat JSON or JSONL exports found in the vault.",
-			);
-		} else if (visible.length === 0) {
-			this.statusEl.setText("No files match the filter.");
-		} else {
-			this.statusEl.setText(
-				`${this.entries.size} chat export${this.entries.size === 1 ? "" : "s"} found`,
-			);
-		}
+		const total = this.files.length;
+		this.statusEl.setText(
+			total === 0
+				? "No JSON, JSONL or Markdown files found in the vault."
+				: visible.length === 0
+					? "No files match the filter."
+					: `${total} file${total === 1 ? "" : "s"} available`,
+		);
 		this.updateFooter();
 	}
 
 	private updateFooter(): void {
-		const all = this.entries.size;
-		const chosen = [...this.selected].filter((path) =>
-			this.entries.has(path),
+		const chosen = this.files.filter((file) =>
+			this.selected.has(file.path),
 		);
 		const hidden = this.query
-			? chosen.filter((path) => !path.toLowerCase().includes(this.query))
-					.length
+			? chosen.filter(
+					(file) => !file.path.toLowerCase().includes(this.query),
+				).length
 			: 0;
 		this.countEl.setText(
 			`${chosen.length} selected` +
@@ -198,9 +145,11 @@ export class ChatImportModal extends Modal {
 		this.importBtn.setText(
 			chosen.length > 1 ? `Import ${chosen.length} files` : "Import",
 		);
-		this.selectAllBtn.disabled = all === 0;
+		this.selectAllBtn.disabled = this.files.length === 0;
 		this.selectAllBtn.setText(
-			all > 0 && chosen.length === all ? "Clear all" : "Select all",
+			this.files.length > 0 && chosen.length === this.files.length
+				? "Clear all"
+				: "Select all",
 		);
 	}
 }

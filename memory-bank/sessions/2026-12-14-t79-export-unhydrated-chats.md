@@ -1,7 +1,7 @@
 # Session 2026-12-14 — T79 export of unopened chats
 
 *Created: 2026-12-14 18:07:23 IST*
-*Last Updated: 2026-12-14 18:46:41 IST*
+*Last Updated: 2026-12-14 18:51:42 IST*
 
 ## Focus Task
 T79: Export Unopened (Index-Only) Chats with Messages
@@ -46,6 +46,12 @@ T79: Export Unopened (Index-Only) Chats with Messages
   duplicate confirmation, Select all ignoring filters. Verified with a
   Playwright render of Chat History (dark desktop, light mobile).
 - tsc, 769/769 tests, production build pass.
+
+## Name-only import list — 2026-12-14
+- User: the importer must not read files to build the list. Removed the scan
+  and cache; list = vault files with json/jsonl/md extension, newest first.
+- Added Markdown chat import so listed `.md` exports work. Non-chat `.md` notes
+  appear in the list and fail with a per-file message if chosen.
 
 ## Next Steps
 - Live check in Obsidian; user decision on consolidating export/import UI.

@@ -1,5 +1,6 @@
 import type { ChatMessage, ChatSession } from "../types";
 import { normalizeSessionTags } from "../lib/sessionTags";
+import { looksLikeJson, parseMarkdownRecords } from "./parseMarkdown";
 
 type SessionRecord = Record<string, unknown>;
 
@@ -181,6 +182,19 @@ export function parseSessionArchiveRecords(
 	fallbackTitle = "Imported chat",
 ): ParsedSessionArchive {
 	if (!text.trim()) throw new Error("The selected file is empty.");
+	if (!looksLikeJson(text)) {
+		const records = parseMarkdownRecords(text, fallbackTitle);
+		if (records.length === 0)
+			throw new Error(
+				"This file is not a Chat Lab chat export (JSON, JSONL or Markdown).",
+			);
+		return {
+			sessions: records.map((record) =>
+				sanitizeSession(record, undefined, fallbackTitle),
+			),
+			skipped: [],
+		};
+	}
 	try {
 		const parsed = parseJsonArchive(JSON.parse(text));
 		if (parsed) {

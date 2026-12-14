@@ -1,9 +1,8 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { App, TFile } from "obsidian";
 import { Modal } from "obsidian";
 import { ChatImportModal } from "../ChatImportModal";
 import { ImportDuplicatesModal } from "../ImportDuplicatesModal";
-import { clearChatExportCache } from "../../chatArchive/scan";
 
 type Opts = {
 	cls?: string;
@@ -49,76 +48,69 @@ function installObsidianDomHelpers() {
 	});
 }
 
-const chatJson = JSON.stringify({
-	sessions: [
-		{
-			id: "s",
-			title: "Chat",
-			createdAt: 1,
-			updatedAt: 1,
-			contextItems: [],
-			messages: [{ id: "m", role: "user", content: "hi", timestamp: 1 }],
-		},
-	],
-});
-
 function tfile(path: string, mtime: number): TFile {
 	const name = path.split("/").pop()!;
+	const dot = name.lastIndexOf(".");
 	return {
 		path,
 		name,
-		basename: name.replace(/\.json$/, ""),
-		extension: "json",
+		basename: name.slice(0, dot),
+		extension: name.slice(dot + 1),
 		parent: { path: "Exports" },
 		stat: { mtime, size: 1, ctime: 0 },
 	} as unknown as TFile;
 }
 
 function openModal(files: TFile[], onSubmit = vi.fn()) {
+	const read = vi.fn();
+	const cachedRead = vi.fn();
 	const app = {
-		vault: {
-			getFiles: () => files,
-			cachedRead: vi.fn(async () => chatJson),
-		},
+		vault: { getFiles: () => files, read, cachedRead },
 	} as unknown as App;
 	const modal = new ChatImportModal(app, onSubmit);
 	modal.onOpen();
-	return { modal, onSubmit, el: (modal as any).contentEl as HTMLElement };
+	return {
+		modal,
+		onSubmit,
+		read,
+		cachedRead,
+		el: (modal as any).contentEl as HTMLElement,
+	};
 }
-
-const flush = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe("ChatImportModal", () => {
 	beforeAll(installObsidianDomHelpers);
-	afterEach(() => clearChatExportCache());
 
-	it("opens at once, lists exports as they are found, and shows progress", async () => {
-		const { el, modal } = openModal([
-			tfile("Exports/a.json", 2),
-			tfile("Exports/b.json", 1),
+	it("lists json, jsonl and md files immediately and reads none of them", () => {
+		const { el, modal, read, cachedRead } = openModal([
+			tfile("Exports/a.json", 3),
+			tfile("Exports/b.md", 2),
+			tfile("c.jsonl", 1),
+			tfile("image.png", 9),
 		]);
-		// Nothing has been read yet, but the dialog is already usable.
-		expect(el.querySelector(".chat-import-status")?.textContent).toContain(
-			"Scanning",
-		);
-		await flush();
-		expect(el.querySelectorAll(".chat-import-row")).toHaveLength(2);
+		expect(
+			Array.from(el.querySelectorAll(".chat-import-row-name")).map(
+				(n) => n.textContent,
+			),
+		).toEqual(["a.json", "b.md", "c.jsonl"]);
 		expect(el.querySelector(".chat-import-status")?.textContent).toBe(
-			"2 chat exports found",
+			"3 files available",
 		);
-		// Newest file first.
-		expect(el.querySelector(".chat-import-row-name")?.textContent).toBe(
-			"a.json",
-		);
+		expect(
+			Array.from(el.querySelectorAll(".chat-import-row-meta")).map(
+				(n) => n.textContent,
+			),
+		).toEqual(["Exports · JSON", "Exports · Markdown", "Exports · JSONL"]);
+		expect(read).not.toHaveBeenCalled();
+		expect(cachedRead).not.toHaveBeenCalled();
 		modal.onClose();
 	});
 
-	it("imports several ticked files together", async () => {
-		const { el, onSubmit, modal } = openModal([
+	it("imports several ticked files together, still without reading them itself", () => {
+		const { el, onSubmit, modal, read } = openModal([
 			tfile("Exports/a.json", 2),
-			tfile("Exports/b.json", 1),
+			tfile("Exports/b.md", 1),
 		]);
-		await flush();
 		const importBtn = Array.from(el.querySelectorAll("button")).find((b) =>
 			b.textContent?.startsWith("Import"),
 		) as HTMLButtonElement;
@@ -134,16 +126,16 @@ describe("ChatImportModal", () => {
 		expect(onSubmit).toHaveBeenCalledOnce();
 		expect(
 			(onSubmit.mock.calls[0][0] as TFile[]).map((f) => f.name).sort(),
-		).toEqual(["a.json", "b.json"]);
+		).toEqual(["a.json", "b.md"]);
+		expect(read).not.toHaveBeenCalled();
 		modal.onClose();
 	});
 
-	it("Select all and the filter work, and say when files are hidden", async () => {
+	it("Select all and the filter work, and say when files are hidden", () => {
 		const { el, modal } = openModal([
 			tfile("Exports/alpha.json", 2),
 			tfile("Exports/beta.json", 1),
 		]);
-		await flush();
 		const selectAll = Array.from(el.querySelectorAll("button")).find(
 			(b) => b.textContent === "Select all",
 		) as HTMLButtonElement;
@@ -160,11 +152,10 @@ describe("ChatImportModal", () => {
 		modal.onClose();
 	});
 
-	it("says so when the vault has no chat exports", async () => {
+	it("says so when the vault has no importable files", () => {
 		const { el, modal } = openModal([]);
-		await flush();
 		expect(el.querySelector(".chat-import-status")?.textContent).toContain(
-			"No saved-chat",
+			"No JSON, JSONL or Markdown files",
 		);
 		modal.onClose();
 	});

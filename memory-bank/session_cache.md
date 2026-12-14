@@ -1,6 +1,11 @@
 # Session Cache
 
-*Last Updated: 2026-12-14 18:46:41 IST*
+*Last Updated: 2026-12-14 18:51:42 IST*
+
+## 2026-12-14 — T79 name-only import list
+
+- Import picker lists json/jsonl/md by name and reads nothing until files are
+  chosen; Markdown chat exports are importable. See [T79](tasks/T79.md).
 
 ## 2026-12-14 — T79 review follow-ups
 
