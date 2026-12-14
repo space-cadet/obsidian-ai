@@ -1,6 +1,16 @@
 # Session Cache
 
-*Last Updated: 2026-10-30 18:16:07 IST*
+*Last Updated: 2026-12-14 18:07:23 IST*
+
+## 2026-12-14 — T79 export of unopened chats
+
+- Multi/all Export modal serialized index-only sessions with `messages: []`.
+  Added `resolveSessionsForExport` (pure peek, export-local copies, no
+  hydration/dirty/sync side effects); unreadable chats keep metadata, get
+  `_messagesUnavailable: true` and a Notice. `hydrated` no longer exported.
+- Typecheck, 721/721 tests and production build pass. Branch
+  `claude/export-unhydrated-chats`. See [T79](tasks/T79.md) and the
+  [session](sessions/2026-12-14-t79-export-unhydrated-chats.md).
 
 ## 2026-10-30 — T78 follow-up review corrections
 

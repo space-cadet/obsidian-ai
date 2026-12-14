@@ -48,6 +48,7 @@ function sanitizeSession(
 		_remoteModifiedAt: _remoteModifiedAt,
 		_etag: _etag,
 		_version: _version,
+		_messagesUnavailable: _messagesUnavailable,
 		...metadata
 	} = value;
 	const rawMessages = messagesOverride ?? value.messages;

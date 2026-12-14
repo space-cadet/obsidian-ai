@@ -1,7 +1,7 @@
 # Memory Bank - Obsidian AI
 
 *Created: 2026-08-07 23:23:17 IST*
-*Last Updated: 2026-10-30 17:27:24 IST*
+*Last Updated: 2026-12-14 18:07:23 IST*
 
 ## Overview
 
@@ -68,6 +68,7 @@ This is the Memory Bank for the Sage (灵剑) OpenClaw workspace.
 | T50 | OpenAI Responses API / Threads Support | 🔄 | MEDIUM | — | T14 | [Details](tasks/T50.md) |
 | T77 | Daily Chat Lab AI Download Tracking | 🔄 | MEDIUM | 2026-10-23 | — | [Details](tasks/T77.md) |
 | T78 | Chat Session Tags and Automatic Suggestions | 🔄 | HIGH | 2026-10-23 | T24, T9, T15 | [Details](tasks/T78.md) |
+| T79 | Export Unopened (Index-Only) Chats with Messages | 🔄 | HIGH | 2026-12-14 | T24, T78 | [Details](tasks/T79.md) |
 
 ## Completed Tasks
 

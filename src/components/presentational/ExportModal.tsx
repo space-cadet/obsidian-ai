@@ -1,8 +1,11 @@
 import React, { useState, useMemo } from "react";
-import { ChatSession } from "../../types";
+import { Notice } from "obsidian";
+import { ChatMessage, ChatSession } from "../../types";
 import {
 	serializeChatExport,
 	generateFilename,
+	resolveSessionsForExport,
+	describeExportFailures,
 } from "../../utils/exportChat";
 import type { ExportFormat, ExportScope } from "../../utils/exportChat";
 import type { DebugTelemetrySettings } from "../../settings";
@@ -22,6 +25,8 @@ interface ExportModalProps {
 			debugMode: boolean;
 			debugTelemetry: DebugTelemetrySettings;
 		};
+		/** Pure read of an unopened session's messages (no hydration side effects). */
+		peekSessionMessages?: (sessionId: string) => Promise<ChatMessage[]>;
 	};
 	onClose: () => void;
 }
@@ -108,9 +113,22 @@ const ExportModal: React.FC<ExportModalProps> = ({
 		setStatus("Exporting…");
 
 		try {
+			// Chats not opened this Obsidian session are index-only in memory;
+			// read their messages from disk (export-local copies only).
+			const resolved = await resolveSessionsForExport(
+				targetSessions,
+				plugin.peekSessionMessages?.bind(plugin),
+			);
+			const failureNote = describeExportFailures(resolved.failed);
+			if (failureNote) new Notice(failureNote, 10000);
+			const done = (filename: string) =>
+				setStatus(
+					`\u2713 Exported to ${filename}` +
+						(failureNote ? ` \u26A0 ${failureNote}` : ""),
+				);
 			const content = serializeChatExport({
 				kind: "sessions",
-				sessions: targetSessions,
+				sessions: resolved.sessions,
 				scope,
 				format,
 				options: exportOptions,
@@ -121,33 +139,23 @@ const ExportModal: React.FC<ExportModalProps> = ({
 				format,
 				activeSession?.title,
 			);
-			await plugin.app.vault.create(filename, content);
-			setStatus(`\u2713 Exported to ${filename}`);
-		} catch (err: any) {
-			if (err?.message?.includes("already exists")) {
+			try {
+				await plugin.app.vault.create(filename, content);
+				done(filename);
+			} catch (err: any) {
+				if (!err?.message?.includes("already exists")) throw err;
 				// Retry with timestamp suffix
-				try {
-					const filename = generateFilename(
-						scope,
-						format,
-						activeSession?.title,
-						true,
-					);
-					const content = serializeChatExport({
-						kind: "sessions",
-						sessions: targetSessions,
-						scope,
-						format,
-						options: exportOptions,
-					});
-					await plugin.app.vault.create(filename, content);
-					setStatus(`\u2713 Exported to ${filename}`);
-				} catch (err2: any) {
-					setStatus(`\u26A0 Export failed: ${err2.message}`);
-				}
-			} else {
-				setStatus(`\u26A0 Export failed: ${err.message}`);
+				const stamped = generateFilename(
+					scope,
+					format,
+					activeSession?.title,
+					true,
+				);
+				await plugin.app.vault.create(stamped, content);
+				done(stamped);
 			}
+		} catch (err: any) {
+			setStatus(`\u26A0 Export failed: ${err?.message ?? String(err)}`);
 		} finally {
 			setIsExporting(false);
 		}

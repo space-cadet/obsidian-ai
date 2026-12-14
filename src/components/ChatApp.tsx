@@ -75,7 +75,12 @@ import { resolveSessionProfile as resolveProfileForSession } from "../lib/sessio
 import { rememberRecentModel } from "../lib/recentModels";
 import { generateSessionTags, normalizeSessionTags } from "../lib/sessionTags";
 import { stripThinkingTags } from "./MessageBubble";
-import { serializeChatExport, generateFilename } from "../utils/exportChat";
+import {
+	serializeChatExport,
+	generateFilename,
+	resolveSessionsForExport,
+	describeExportFailures,
+} from "../utils/exportChat";
 import type { ExportFormat } from "./presentational/ExportModal";
 import { WebSocketSyncAdapter } from "../sync/WebSocketSyncAdapter";
 import type { SyncAdapter } from "../sync/SyncAdapter";
@@ -1054,16 +1059,24 @@ const ChatApp: React.FC<ChatAppProps> = ({
 		}
 	}, [messages, ui.selectedMessageIds, ui.clearMessageSelection]);
 
+	const resolveSessionForSingleExport = useCallback(
+		async (session: ChatSession): Promise<ChatSession> => {
+			const { sessions, failed } = await resolveSessionsForExport(
+				[session],
+				plugin.peekSessionMessages?.bind(plugin),
+			);
+			const note = describeExportFailures(failed);
+			if (note) new Notice(note, 10000);
+			return sessions[0];
+		},
+		[plugin],
+	);
+
 	const handleSessionCopy = useCallback(
 		async (session: ChatSession, format: ExportFormat) => {
 			// Index-only sessions hold no messages in memory yet — read the
 			// file via a pure peek (hydration state untouched) first.
-			let resolved = session;
-			if (!session.hydrated && session.messageCount != null) {
-				const messages =
-					(await plugin.peekSessionMessages?.(session.id)) ?? [];
-				if (messages.length > 0) resolved = { ...session, messages };
-			}
+			const resolved = await resolveSessionForSingleExport(session);
 			const content = serializeChatExport({
 				kind: "sessions",
 				sessions: [resolved],
@@ -1081,18 +1094,17 @@ const ChatApp: React.FC<ChatAppProps> = ({
 				new Notice(`Copy failed: ${(error as Error).message}`);
 			}
 		},
-		[plugin.settings.debugMode, plugin.settings.debugTelemetry],
+		[
+			resolveSessionForSingleExport,
+			plugin.settings.debugMode,
+			plugin.settings.debugTelemetry,
+		],
 	);
 
 	const handleSessionExport = useCallback(
 		async (session: ChatSession, format: ExportFormat) => {
 			// Same pure peek as handleSessionCopy before serializing.
-			let resolved = session;
-			if (!session.hydrated && session.messageCount != null) {
-				const messages =
-					(await plugin.peekSessionMessages?.(session.id)) ?? [];
-				if (messages.length > 0) resolved = { ...session, messages };
-			}
+			const resolved = await resolveSessionForSingleExport(session);
 			const content = serializeChatExport({
 				kind: "sessions",
 				sessions: [resolved],
@@ -1126,7 +1138,12 @@ const ChatApp: React.FC<ChatAppProps> = ({
 				}
 			}
 		},
-		[plugin.app, plugin.settings.debugMode, plugin.settings.debugTelemetry],
+		[
+			resolveSessionForSingleExport,
+			plugin.app,
+			plugin.settings.debugMode,
+			plugin.settings.debugTelemetry,
+		],
 	);
 
 	const renderMarkdown = useCallback(
