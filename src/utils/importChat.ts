@@ -23,6 +23,40 @@ function isSession(value: unknown): value is SessionRecord & {
 	return isRecord(value) && Array.isArray(value.messages);
 }
 
+/** A chat exported without its messages because the exporter could not read
+	its message file (see MESSAGES_UNAVAILABLE_FIELD in exportChat.ts). */
+function isMessagesUnavailable(value: SessionRecord): boolean {
+	return value._messagesUnavailable === true;
+}
+
+export interface SkippedImportSession {
+	id?: string;
+	title: string;
+	expectedMessages?: number;
+}
+
+function describeSkipped(value: SessionRecord): SkippedImportSession {
+	return {
+		id: typeof value.id === "string" ? value.id : undefined,
+		title:
+			typeof value.title === "string" && value.title.trim()
+				? value.title
+				: typeof value.id === "string"
+					? value.id
+					: "Untitled chat",
+		expectedMessages:
+			typeof value.messageCount === "number"
+				? value.messageCount
+				: undefined,
+	};
+}
+
+export interface ParsedSessionArchive {
+	sessions: ChatSession[];
+	/** Chats the exporter flagged as missing their messages; not imported. */
+	skipped: SkippedImportSession[];
+}
+
 function sanitizeMessage(value: unknown): ChatMessage {
 	if (!isMessage(value))
 		throw new Error("A chat export contains an invalid message.");
@@ -90,16 +124,37 @@ function sanitizeSession(
 	};
 }
 
-function parseJsonArchive(value: unknown): ChatSession[] | null {
+function parseJsonArchive(value: unknown): ParsedSessionArchive | null {
+	const result: ParsedSessionArchive = { sessions: [], skipped: [] };
+	const accept = (session: SessionRecord) => {
+		if (isMessagesUnavailable(session))
+			result.skipped.push(describeSkipped(session));
+		else result.sessions.push(sanitizeSession(session));
+	};
 	if (isRecord(value) && Array.isArray(value.sessions)) {
-		return value.sessions.map((session) => {
+		for (const session of value.sessions) {
 			if (!isSession(session))
 				throw new Error("A chat export contains an invalid session.");
-			return sanitizeSession(session);
-		});
+			accept(session);
+		}
+		return result;
 	}
-	if (isSession(value)) return [sanitizeSession(value)];
+	if (isSession(value)) {
+		accept(value);
+		return result;
+	}
 	return null;
+}
+
+const NO_IMPORTABLE_SESSIONS =
+	"None of the chats in this export contain messages (the exporter could not read them).";
+
+function requireImportable(parsed: ParsedSessionArchive): ParsedSessionArchive {
+	if (!parsed.sessions.length && parsed.skipped.length)
+		throw new Error(NO_IMPORTABLE_SESSIONS);
+	if (!parsed.sessions.length)
+		throw new Error("The chat export contains no sessions.");
+	return parsed;
 }
 
 /** Parse the JSON and JSONL formats produced by Chat History export. */
@@ -107,19 +162,25 @@ export function parseSessionArchive(
 	text: string,
 	fallbackTitle = "Imported chat",
 ): ChatSession[] {
+	return parseSessionArchiveDetailed(text, fallbackTitle).sessions;
+}
+
+/** Like parseSessionArchive, but also reports chats skipped because the
+	export flagged them as missing their messages (`_messagesUnavailable`). */
+export function parseSessionArchiveDetailed(
+	text: string,
+	fallbackTitle = "Imported chat",
+): ParsedSessionArchive {
 	if (!text.trim()) throw new Error("The selected file is empty.");
 	try {
 		const parsed = parseJsonArchive(JSON.parse(text));
-		if (parsed) {
-			if (!parsed.length)
-				throw new Error("The chat export contains no sessions.");
-			return parsed;
-		}
+		if (parsed) return requireImportable(parsed);
 	} catch (error) {
 		if (
 			error instanceof Error &&
 			(error.message.includes("invalid session") ||
-				error.message.includes("no sessions"))
+				error.message.includes("no sessions") ||
+				error.message === NO_IMPORTABLE_SESSIONS)
 		)
 			throw error;
 		// JSONL is parsed record by record below.
@@ -142,10 +203,15 @@ export function parseSessionArchive(
 		throw new Error("The chat export contains no records.");
 
 	const exportedSessions: ChatSession[] = [];
+	const skipped: SkippedImportSession[] = [];
 	const messageRecords: SessionRecord[] = [];
 	let sessionMetadata: SessionRecord | undefined;
 	for (const record of records) {
 		if (isSession(record)) {
+			if (isMessagesUnavailable(record)) {
+				skipped.push(describeSkipped(record));
+				continue;
+			}
 			exportedSessions.push(
 				sanitizeSession(record, undefined, fallbackTitle),
 			);
@@ -155,6 +221,10 @@ export function parseSessionArchive(
 			record._recordType === "session" &&
 			isRecord(record._sessionMetadata)
 		) {
+			if (isMessagesUnavailable(record._sessionMetadata)) {
+				skipped.push(describeSkipped(record._sessionMetadata));
+				continue;
+			}
 			exportedSessions.push(
 				sanitizeSession(record._sessionMetadata, [], fallbackTitle),
 			);
@@ -179,9 +249,22 @@ export function parseSessionArchive(
 			),
 		);
 	}
-	if (!exportedSessions.length)
-		throw new Error("The chat export contains no sessions.");
-	return exportedSessions;
+	return requireImportable({ sessions: exportedSessions, skipped });
+}
+
+/** User-facing warning for chats skipped during import. */
+export function describeSkippedImports(
+	skipped: SkippedImportSession[],
+): string | null {
+	if (!skipped.length) return null;
+	const names = skipped
+		.map((s) =>
+			s.expectedMessages != null
+				? `"${s.title}" (${s.expectedMessages} messages)`
+				: `"${s.title}"`,
+		)
+		.join(", ");
+	return `Skipped ${skipped.length} chat${skipped.length === 1 ? "" : "s"} exported without messages: ${names}. Re-export them from the source vault to import them.`;
 }
 
 /** Keep existing sessions intact when an imported archive reuses their IDs. */

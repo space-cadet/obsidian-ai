@@ -1,7 +1,7 @@
 # Session 2026-12-14 — T79 export of unopened chats
 
 *Created: 2026-12-14 18:07:23 IST*
-*Last Updated: 2026-12-14 18:07:23 IST*
+*Last Updated: 2026-12-14 18:11:46 IST*
 
 ## Focus Task
 T79: Export Unopened (Index-Only) Chats with Messages
@@ -27,5 +27,13 @@ T79: Export Unopened (Index-Only) Chats with Messages
 - `pnpm run build`: pass.
 - Live Obsidian acceptance not run.
 
+## Importer follow-up — 2026-12-14
+- User asked for the importer to skip `_messagesUnavailable` chats with a
+  warning. Implemented via `parseSessionArchiveDetailed` (JSON archive, JSONL
+  per-session lines and single-session JSONL metadata records).
+- Audited export/import entry points at the user's request; findings in chat
+  (no code changes for consolidation yet).
+- tsc pass; 88 files, 726/726 tests; build pass.
+
 ## Next Steps
-- Live check in Obsidian; decide importer handling of `_messagesUnavailable`.
+- Live check in Obsidian; user decision on consolidating export/import UI.

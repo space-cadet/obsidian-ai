@@ -5,7 +5,8 @@ import { PluginDataManager } from "../data/PluginDataManager";
 import { ChatStorageMigration } from "../storage/Migration";
 import {
 	makeImportedSessionsUnique,
-	parseSessionArchive,
+	parseSessionArchiveDetailed,
+	describeSkippedImports,
 } from "../utils/importChat";
 
 async function saveExportToVault(
@@ -344,7 +345,11 @@ async function importChatsFromFile(
 ): Promise<void> {
 	try {
 		const content = await plugin.app.vault.read(file);
-		const imported = parseSessionArchive(content, file.basename);
+		const { sessions: imported, skipped } = parseSessionArchiveDetailed(
+			content,
+			file.basename,
+		);
+		const skippedNote = describeSkippedImports(skipped);
 		let existingIds: Set<string>;
 		let currentData: Awaited<
 			ReturnType<typeof plugin.loadChatData>
@@ -385,6 +390,7 @@ async function importChatsFromFile(
 			`Imported ${sessions.length} saved chat${sessions.length === 1 ? "" : "s"}${copiedIdCount ? ` (${copiedIdCount} added as copies)` : ""}.`,
 			5000,
 		);
+		if (skippedNote) new Notice(`⚠ ${skippedNote}`, 10000);
 	} catch (error) {
 		new Notice(`Chat import failed: ${(error as Error).message}`, 5000);
 	}
