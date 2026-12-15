@@ -16,7 +16,53 @@ export interface MarkdownParseResult {
 
 const MESSAGE_HEADING =
 	/^### \d+\. (👤 User|🤖 Assistant)([^\n]*)\n\*([^\n*]+)\*[ \t]*\n/gm;
-const SESSION_HEADING = /^## Session \d+: (.*)$/gm;
+const SESSION_HEADING = /^## Session (\d+): (.*)$/gm;
+const ARCHIVE_TITLE = /^# Exported Chat Sessions[ \t]*$/m;
+const TELEMETRY_APPENDIX_START = "\n## Debug telemetry\n\n```json\n";
+const TELEMETRY_APPENDIX = /^\n## Debug telemetry\n\n```json\n[\s\S]*\n```\s*$/;
+
+/**
+ * Match offsets of `pattern` that are not inside a fenced code block, so a
+ * heading quoted in a message (or in a tool result) is not mistaken for
+ * the exporter's own structure.
+ */
+function matchesOutsideFences(
+	text: string,
+	pattern: RegExp,
+): RegExpMatchArray[] {
+	const fenced: Array<[number, number]> = [];
+	let open: { marker: string; start: number } | null = null;
+	let offset = 0;
+	for (const line of text.split("\n")) {
+		const fence = line.match(/^ {0,3}(`{3,}|~{3,})/);
+		if (fence) {
+			const marker = fence[1];
+			if (!open) open = { marker, start: offset };
+			else if (
+				marker[0] === open.marker[0] &&
+				marker.length >= open.marker.length
+			) {
+				fenced.push([open.start, offset + line.length]);
+				open = null;
+			}
+		}
+		offset += line.length + 1;
+	}
+	if (open) fenced.push([open.start, text.length]);
+	return [...text.matchAll(pattern)].filter((match) => {
+		const at = match.index ?? 0;
+		return !fenced.some(([from, to]) => at >= from && at <= to);
+	});
+}
+
+/** Remove the "## Debug telemetry" block the exporter appends to the file. */
+function stripTelemetryAppendix(text: string): string {
+	const at = text.lastIndexOf(TELEMETRY_APPENDIX_START);
+	if (at === -1) return text;
+	return TELEMETRY_APPENDIX.test(text.slice(at))
+		? text.slice(0, at).replace(/\s+$/, "") + "\n"
+		: text;
+}
 
 /** True when the text looks like JSON or JSONL rather than Markdown. */
 export function looksLikeJson(text: string): boolean {
@@ -42,7 +88,7 @@ function trimSeparator(body: string): string {
 }
 
 function parseMessages(section: string): SessionRecord[] {
-	const headings = [...section.matchAll(MESSAGE_HEADING)];
+	const headings = matchesOutsideFences(section, MESSAGE_HEADING);
 	return headings.map((heading, index) => {
 		const start = (heading.index ?? 0) + heading[0].length;
 		const end = headings[index + 1]?.index ?? section.length;
@@ -103,6 +149,15 @@ function buildSession(
 	return record;
 }
 
+/** Session headings outside code fences, numbered 1, 2, 3… as exported. */
+function sequentialSessionHeadings(source: string): RegExpMatchArray[] {
+	const found: RegExpMatchArray[] = [];
+	for (const heading of matchesOutsideFences(source, SESSION_HEADING)) {
+		if (Number(heading[1]) === found.length + 1) found.push(heading);
+	}
+	return found;
+}
+
 /**
  * Read Chat Lab's own Markdown chat export (single chat or "Exported Chat
  * Sessions"). Exports written with frontmatter keep their chat ids, dates and
@@ -115,11 +170,8 @@ export function parseMarkdownRecords(
 	fallbackTitle: string,
 ): MarkdownParseResult {
 	const normalized = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
-	const {
-		single,
-		sessions: metas,
-		body: source,
-	} = parseFrontmatter(normalized);
+	const { single, sessions: metas, body } = parseFrontmatter(normalized);
+	const source = stripTelemetryAppendix(body);
 	const result: MarkdownParseResult = { records: [], skipped: [] };
 	const add = (record: SessionRecord | null, meta: ChatFrontmatter) => {
 		if (!record) return;
@@ -132,7 +184,10 @@ export function parseMarkdownRecords(
 		else result.records.push(record);
 	};
 
-	const sessionHeadings = [...source.matchAll(SESSION_HEADING)];
+	// Only a multi-chat archive has session headings. A single chat can quote
+	// any heading in its messages, so it is never split.
+	const isArchive = metas.length > 0 || ARCHIVE_TITLE.test(source);
+	const sessionHeadings = isArchive ? sequentialSessionHeadings(source) : [];
 	if (sessionHeadings.length > 0) {
 		sessionHeadings.forEach((heading, index) => {
 			const start = (heading.index ?? 0) + heading[0].length;
@@ -140,7 +195,7 @@ export function parseMarkdownRecords(
 			const meta = metas[index] ?? {};
 			add(
 				buildSession(
-					heading[1],
+					heading[2],
 					trimSeparator(source.slice(start, end)),
 					fallbackTitle,
 					meta,

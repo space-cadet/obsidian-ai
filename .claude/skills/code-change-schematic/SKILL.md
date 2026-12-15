@@ -33,13 +33,13 @@ Do not write production code while using this skill. The output is a proposal.
 
 ## Template placeholders
 
-| Placeholder in `template.html` | Fill with |
-|---|---|
-| `{{TITLE}}`, `{{SUBTITLE}}` | page name, repo and one-line scope |
-| `{{HERO_TITLE}}`, `{{HERO_NOTE}}` | the main after-state mockup heading and caption |
-| `{{HERO_MOCKUP}}` | HTML of the main mockup using `.modal`, `.row`, `.bar` |
-| `{{PHASES}}` | `.phase` cards |
-| `{{PANELS}}` | `.panel` blocks with `.ba` Now/After pairs |
-| `const NOW`, `const AFTER` | node HTML built with `N(title, path, uses, cls)` |
-| `{{FIXES_TABLE_ROWS}}` | rows of Where / Today / After |
-| `{{DECISION}}` | the question for the user |
+| Placeholder in `template.html`    | Fill with                                              |
+| --------------------------------- | ------------------------------------------------------ |
+| `{{TITLE}}`, `{{SUBTITLE}}`       | page name, repo and one-line scope                     |
+| `{{HERO_TITLE}}`, `{{HERO_NOTE}}` | the main after-state mockup heading and caption        |
+| `{{HERO_MOCKUP}}`                 | HTML of the main mockup using `.modal`, `.row`, `.bar` |
+| `{{PHASES}}`                      | `.phase` cards                                         |
+| `{{PANELS}}`                      | `.panel` blocks with `.ba` Now/After pairs             |
+| `const NOW`, `const AFTER`        | node HTML built with `N(title, path, uses, cls)`       |
+| `{{FIXES_TABLE_ROWS}}`            | rows of Where / Today / After                          |
+| `{{DECISION}}`                    | the question for the user                              |

@@ -44,8 +44,10 @@ async function ensureFolder(vault: VaultWriter, folder: string) {
 
 /**
  * Create a new file in the vault (never overwrites). When the name is taken,
- * retries once with a timestamp suffix; any other error is rethrown so real
- * failures are not masked. Returns the path written.
+ * retries with a timestamp suffix, then with a counter added to it, until a
+ * free name is found (names are finite, so this ends). Any error that is not
+ * an "already exists" collision is rethrown so real failures are not masked.
+ * Returns the path written.
  */
 export async function saveToVault(
 	vault: VaultWriter,
@@ -58,14 +60,21 @@ export async function saveToVault(
 	await ensureFolder(vault, dir);
 	const join = (name: string) =>
 		dir ? normalizePath(`${dir}/${name}`) : name;
-	const path = join(filename);
-	try {
-		await vault.create(path, content);
-		return path;
-	} catch (error) {
-		if (!isAlreadyExists(error)) throw error;
+	const stampedAt = stamp(now());
+	for (let attempt = 0; ; attempt++) {
+		const name =
+			attempt === 0
+				? filename
+				: withSuffix(
+						filename,
+						attempt === 1 ? stampedAt : `${stampedAt}_${attempt}`,
+					);
+		const path = join(name);
+		try {
+			await vault.create(path, content);
+			return path;
+		} catch (error) {
+			if (!isAlreadyExists(error)) throw error;
+		}
 	}
-	const stamped = join(withSuffix(filename, stamp(now())));
-	await vault.create(stamped, content);
-	return stamped;
 }

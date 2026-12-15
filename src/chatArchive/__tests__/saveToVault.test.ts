@@ -45,6 +45,24 @@ describe("saveToVault", () => {
 		expect(path).toBe("a_2026-12-14_090507.json");
 	});
 
+	it("keeps finding a free name when the timestamped name is also taken", async () => {
+		const v = vault(
+			new Set([
+				"a.json",
+				"a_2026-12-14_090507.json",
+				"a_2026-12-14_090507_2.json",
+			]),
+		);
+		const path = await saveToVault(
+			v,
+			"",
+			"a.json",
+			"{}",
+			() => new Date(2026, 11, 14, 9, 5, 7),
+		);
+		expect(path).toBe("a_2026-12-14_090507_3.json");
+	});
+
 	it("does not mask other errors by retrying", async () => {
 		const v = vault();
 		v.create.mockRejectedValueOnce(new Error("Permission denied"));

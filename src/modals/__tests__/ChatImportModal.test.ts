@@ -137,7 +137,7 @@ describe("ChatImportModal", () => {
 			tfile("Exports/beta.json", 1),
 		]);
 		const selectAll = Array.from(el.querySelectorAll("button")).find(
-			(b) => b.textContent === "Select all",
+			(b) => b.textContent === "Select all 2",
 		) as HTMLButtonElement;
 		selectAll.click();
 		const search = el.querySelector<HTMLInputElement>(
@@ -148,6 +148,42 @@ describe("ChatImportModal", () => {
 		expect(el.querySelectorAll(".chat-import-row")).toHaveLength(1);
 		expect(el.querySelector(".chat-import-count")?.textContent).toBe(
 			"2 selected (1 hidden by filter)",
+		);
+		modal.onClose();
+	});
+
+	it("Select all follows the filter and clears only the files shown", () => {
+		const { el, modal } = openModal([
+			tfile("Exports/alpha.json", 3),
+			tfile("Exports/alphabet.md", 2),
+			tfile("Notes/beta.md", 1),
+		]);
+		const button = () =>
+			Array.from(el.querySelectorAll("button")).find((b) =>
+				/^(Select all|Clear all)/.test(b.textContent ?? ""),
+			) as HTMLButtonElement;
+		const search = el.querySelector<HTMLInputElement>(
+			".chat-import-search",
+		)!;
+		search.value = "alpha";
+		search.dispatchEvent(new Event("input"));
+		expect(button().textContent).toBe("Select all 2");
+		button().click();
+		expect(el.querySelector(".chat-import-count")?.textContent).toBe(
+			"2 selected",
+		);
+		expect(button().textContent).toBe("Clear all");
+
+		search.value = "";
+		search.dispatchEvent(new Event("input"));
+		expect(button().textContent).toBe("Select all 3");
+		button().click();
+		expect(el.querySelector(".chat-import-count")?.textContent).toBe(
+			"3 selected",
+		);
+		button().click();
+		expect(el.querySelector(".chat-import-count")?.textContent).toBe(
+			"0 selected",
 		);
 		modal.onClose();
 	});

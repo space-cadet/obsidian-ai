@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChatSession } from "../../types";
 import { serializeToMarkdown } from "../serialize";
 import { parseSessionArchiveDetailed } from "../parse";
+import { DEFAULT_SETTINGS } from "../../settings";
 
 const session = (id: string, title: string, tags?: string[]): ChatSession => ({
 	id,
@@ -152,5 +153,59 @@ describe("Markdown import", () => {
 				"---\ntags: [a]\n---\n# Note\n\nText\n",
 			),
 		).toThrow(/not a Chat Lab chat export/);
+	});
+
+	it("keeps a quoted session heading inside a single chat's message", () => {
+		const chat = session("a", "Single chat");
+		chat.messages[0].content =
+			"Look:\n\n## Session 2: Embedded example\n\nend";
+		const { sessions } = parseSessionArchiveDetailed(
+			serializeToMarkdown([chat], "single"),
+			"fallback",
+		);
+		expect(sessions).toHaveLength(1);
+		expect(sessions[0].messages[0].content).toBe(
+			"Look:\n\n## Session 2: Embedded example\n\nend",
+		);
+	});
+
+	it("ignores session and message headings quoted in code fences", () => {
+		const first = session("a", "First");
+		first.messages[0].content =
+			"```md\n## Session 2: Fake\n\n### 9. 👤 User\n*x*\n```";
+		const { sessions } = parseSessionArchiveDetailed(
+			serializeToMarkdown([first, session("b", "Second")], "multiple"),
+			"fallback",
+		);
+		expect(sessions.map((chat) => chat.id)).toEqual(["a", "b"]);
+		expect(sessions[0].messages).toHaveLength(2);
+		expect(sessions[0].messages[0].content).toContain("## Session 2: Fake");
+	});
+
+	it("does not import the debug telemetry appendix as message text", () => {
+		const options = {
+			debugMode: true,
+			debugTelemetry: DEFAULT_SETTINGS.debugTelemetry,
+		};
+		const withAppendix = serializeToMarkdown(
+			[session("a", "Single chat")],
+			"single",
+			options,
+		);
+		expect(withAppendix).toContain("## Debug telemetry");
+		for (const md of [
+			withAppendix,
+			serializeToMarkdown(
+				[session("a", "One"), session("b", "Two")],
+				"multiple",
+				options,
+			),
+		]) {
+			const { sessions } = parseSessionArchiveDetailed(md, "fallback");
+			const last = sessions[sessions.length - 1].messages.at(-1);
+			expect(last?.content).toBe(
+				"Answer with a rule below\n\n---\n\nand more.",
+			);
+		}
 	});
 });

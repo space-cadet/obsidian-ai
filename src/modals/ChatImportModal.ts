@@ -58,11 +58,15 @@ export class ChatImportModal extends Modal {
 		const footer = contentEl.createDiv({ cls: "chat-import-footer" });
 		this.selectAllBtn = footer.createEl("button", { text: "Select all" });
 		this.selectAllBtn.addEventListener("click", () => {
+			// "All" means the files currently shown, so it follows the filter.
+			const shown = this.visibleFiles();
 			const everySelected =
-				this.files.length > 0 &&
-				this.files.every((file) => this.selected.has(file.path));
-			if (everySelected) this.selected.clear();
-			else for (const file of this.files) this.selected.add(file.path);
+				shown.length > 0 &&
+				shown.every((file) => this.selected.has(file.path));
+			for (const file of shown) {
+				if (everySelected) this.selected.delete(file.path);
+				else this.selected.add(file.path);
+			}
 			this.render();
 		});
 		this.countEl = footer.createSpan({ cls: "chat-import-count" });
@@ -90,12 +94,16 @@ export class ChatImportModal extends Modal {
 		this.contentEl.empty();
 	}
 
-	private render(): void {
-		const visible = this.query
+	private visibleFiles(): TFile[] {
+		return this.query
 			? this.files.filter((file) =>
 					file.path.toLowerCase().includes(this.query),
 				)
 			: this.files;
+	}
+
+	private render(): void {
+		const visible = this.visibleFiles();
 
 		this.listEl.empty();
 		for (const file of visible) {
@@ -145,11 +153,13 @@ export class ChatImportModal extends Modal {
 		this.importBtn.setText(
 			chosen.length > 1 ? `Import ${chosen.length} files` : "Import",
 		);
-		this.selectAllBtn.disabled = this.files.length === 0;
+		const shown = this.visibleFiles();
+		this.selectAllBtn.disabled = shown.length === 0;
 		this.selectAllBtn.setText(
-			this.files.length > 0 && chosen.length === this.files.length
+			shown.length > 0 &&
+				shown.every((file) => this.selected.has(file.path))
 				? "Clear all"
-				: "Select all",
+				: `Select all ${shown.length}`,
 		);
 	}
 }
