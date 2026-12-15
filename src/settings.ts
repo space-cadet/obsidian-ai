@@ -187,6 +187,8 @@ export interface ObsidianAISettings {
 	showAdvancedSettings: boolean;
 	/** Whether the first-install splash has already been shown. */
 	welcomeSplashSeen: boolean;
+	/** Vault folder for chat, settings and diagnostics exports ("" = vault root). */
+	exportFolder: string;
 	/** Enable enhanced telemetry capture and export details. */
 	debugMode: boolean;
 	/** Select which telemetry fields are included when debug mode is exported. */
@@ -438,6 +440,7 @@ export const DEFAULT_SETTINGS: ObsidianAISettings = {
 	showFullRequestTokens: true,
 	showAdvancedSettings: false,
 	welcomeSplashSeen: false,
+	exportFolder: "",
 	debugMode: false,
 	debugTelemetry: {
 		includeProviderUsage: true,
@@ -634,6 +637,8 @@ export const normalizeSettings = (
 			typeof loadedSettings?.welcomeSplashSeen === "boolean"
 				? loadedSettings.welcomeSplashSeen
 				: Boolean(loadedSettings && typeof loadedSettings === "object"),
+		exportFolder:
+			typeof merged.exportFolder === "string" ? merged.exportFolder : "",
 		debugMode: Boolean(merged.debugMode ?? false),
 		debugTelemetry,
 		developerMode: Boolean(merged.developerMode ?? false),

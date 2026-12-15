@@ -18,6 +18,8 @@ import { GIT_COMMIT_HASH, GIT_BRANCH } from "../version-info";
 import { ObsidianAISettingsTab } from "../settings-sections/SettingsTab";
 import { CodexMobileProbeModal } from "../modals/CodexMobileProbeModal";
 import type ObsidianAIPlugin from "../main";
+import { requestChatHistory } from "../chatArchive/requests";
+import { pickAndImportChats } from "../chatArchive/actions";
 
 export const OPEN_CHAT_COMMAND_ID = "open-chat-lab-sidebar";
 export const OPEN_CHAT_COMMAND_NAME = "Open Chat Lab AI sidebar";
@@ -108,6 +110,24 @@ export function registerCommands(plugin: ObsidianAIPlugin): void {
 					});
 				}
 			}
+		},
+	});
+
+	plugin.addCommand({
+		id: "export-chats",
+		name: "Export chats…",
+		callback: async () => {
+			// Ask first so a view that mounts during activation still sees it.
+			requestChatHistory({ select: true });
+			await activateChatView(plugin);
+		},
+	});
+
+	plugin.addCommand({
+		id: "import-chats",
+		name: "Import chats…",
+		callback: () => {
+			void pickAndImportChats(plugin);
 		},
 	});
 

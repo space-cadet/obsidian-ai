@@ -1,6 +1,17 @@
 # Active Context
 
-*Last Updated: 2026-10-30 18:16:07 IST*
+*Last Updated: 2026-12-14 19:06:36 IST*
+
+### 2026-12-14 — T79 chat export/import consolidation
+
+- Multi/all export now includes messages of unopened chats. Export and import
+  live in `src/chatArchive/`; Chat History has Import…, Select mode, bulk
+  Copy/Export with themed menus; import picker lists json/jsonl/md by name and
+  reads nothing until chosen; duplicate prompt; Markdown frontmatter.
+- "Select all N" follows the tag filter and search box.
+- Branch `claude/export-unhydrated-chats`, PR open. Next: live Obsidian check on
+  desktop and mobile, review. See [T79](tasks/T79.md),
+  [chat-archive](implementation-details/chat-archive.md).
 
 ### 2026-10-30 — T78 follow-up Codex review fixes
 

@@ -4,8 +4,8 @@ import {
 	serializeToJSON,
 	serializeToJSONL,
 	serializeToMarkdown,
-} from "../exportChat";
-import { makeImportedSessionsUnique, parseSessionArchive } from "../importChat";
+} from "../serialize";
+import { makeImportedSessionsUnique, parseSessionArchive } from "../parse";
 
 const session: ChatSession = {
 	id: "tagged-session",

@@ -3,6 +3,7 @@ import ObsidianAIPlugin from "../main";
 import { createSection } from "./helpers";
 import { renderDataHealth } from "./dataHealth";
 import { summarizeLlmUsage } from "../lib/usageStats";
+import { saveToVault } from "../chatArchive/saveToVault";
 
 interface DiskUsageBreakdown {
 	total: number;
@@ -378,12 +379,18 @@ export function renderDiagnosticsSection(
 				}),
 		);
 
-	renderDataHealth(sectionEl, app, plugin.manifest.id, plugin.logger);
+	renderDataHealth(
+		sectionEl,
+		app,
+		plugin.manifest.id,
+		plugin.logger,
+		plugin.settings.exportFolder,
+	);
 
 	new Setting(sectionEl)
 		.setName("Export diagnostics")
 		.setDesc(
-			"Download a JSON file with plugin diagnostics, settings (redacted), and session metadata for debugging or benchmark fixtures.",
+			"Save a JSON file with plugin diagnostics, settings (redacted), and session metadata to the export folder, for debugging or benchmark fixtures.",
 		)
 		.addButton((btn) =>
 			btn
@@ -464,9 +471,13 @@ export function renderDiagnosticsSection(
 						};
 
 						// Write to vault
-						const filename = `obsidian-ai-diagnostics-${new Date().toISOString().slice(0, 10)}.json`;
 						const content = JSON.stringify(exportData, null, 2);
-						const file = await app.vault.create(filename, content);
+						const filename = await saveToVault(
+							app.vault,
+							plugin.settings.exportFolder,
+							`obsidian-ai-diagnostics-${new Date().toISOString().slice(0, 10)}.json`,
+							content,
+						);
 
 						new Notice(`✓ Exported to ${filename}`);
 					} catch (err) {

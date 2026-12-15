@@ -247,18 +247,18 @@ const PreviewApp: React.FC = () => {
 						]}
 						activeSessionId={session.id}
 						showSessionPicker={sessionPickerOpen}
-						showExportModal={false}
+						historySelectMode={false}
 						showContextPicker={false}
 						onLoadSession={noop}
 						onDeleteSession={noop}
 						onRenameSession={noop}
 						onUpdateSessionTags={noop}
 						onCloseSessionPicker={() => setSessionPickerOpen(false)}
-						onCloseExportModal={noop}
 						onCloseContextPicker={noop}
 						onAddContextItems={noop}
-						onCopySession={noop}
-						onExportSession={noop}
+						onCopySessions={noop}
+						onExportSessions={noop}
+						onImportChats={noop}
 					/>
 				</div>
 			</section>

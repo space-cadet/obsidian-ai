@@ -3,18 +3,21 @@ import ObsidianAIPlugin from "../main";
 import { createSection, createSliderWithValue } from "./helpers";
 import { PluginDataManager } from "../data/PluginDataManager";
 import { ChatStorageMigration } from "../storage/Migration";
-import {
-	makeImportedSessionsUnique,
-	parseSessionArchive,
-} from "../utils/importChat";
+import { saveToVault } from "../chatArchive";
+import { pickAndImportChats } from "../chatArchive/actions";
 
-async function saveExportToVault(
+/** Settings exports go to the shared export folder without overwriting. */
+function saveExportToVault(
 	plugin: ObsidianAIPlugin,
 	filename: string,
 	data: string,
-): Promise<void> {
-	// Save to vault root so user can see it immediately (works on desktop + mobile)
-	await plugin.app.vault.adapter.write(filename, data);
+): Promise<string> {
+	return saveToVault(
+		plugin.app.vault,
+		plugin.settings.exportFolder,
+		filename,
+		data,
+	);
 }
 
 function getExportFilename(includeSecrets: boolean): string {
@@ -53,9 +56,12 @@ export function renderExportImportSection(
 				try {
 					const exported = manager.createExportBundle(false);
 					const json = JSON.stringify(exported, null, 2);
-					const filename = getExportFilename(false);
-					await saveExportToVault(plugin, filename, json);
-					new Notice(`Settings exported to ${filename}`, 3000);
+					const path = await saveExportToVault(
+						plugin,
+						getExportFilename(false),
+						json,
+					);
+					new Notice(`Settings exported to ${path}`, 3000);
 				} catch (e: any) {
 					new Notice(`Export failed: ${e.message}`, 5000);
 				}
@@ -75,10 +81,13 @@ export function renderExportImportSection(
 					try {
 						const exported = manager.createExportBundle(true);
 						const json = JSON.stringify(exported, null, 2);
-						const filename = getExportFilename(true);
-						await saveExportToVault(plugin, filename, json);
+						const path = await saveExportToVault(
+							plugin,
+							getExportFilename(true),
+							json,
+						);
 						new Notice(
-							`Settings exported (with secrets) to ${filename}`,
+							`Settings exported (with secrets) to ${path}`,
 							3000,
 						);
 					} catch (e: any) {
@@ -135,39 +144,28 @@ export function renderExportImportSection(
 	new Setting(sectionEl)
 		.setName("Import saved chats")
 		.setDesc(
-			"Import Chat History JSON or JSONL exports. Existing sessions with matching IDs are kept; imported chats are added as separate copies.",
+			"Import Chat History exports (JSON, JSONL or Markdown). Pick files from the list; they are read only after you choose them. Existing chats are kept, and duplicates are confirmed first.",
 		)
 		.addButton((button) => {
 			button.setButtonText("Import chats…").onClick(() => {
-				const archives = plugin.app.vault
-					.getFiles()
-					.filter(
-						(file: TFile) =>
-							["json", "jsonl"].includes(file.extension) &&
-							!file.basename.startsWith("chat-lab-settings"),
-					);
-				if (archives.length === 0) {
-					new Notice(
-						"No saved-chat JSON or JSONL exports found in the vault.",
-						5000,
-					);
-					return;
-				}
-
-				class ChatArchiveSuggester extends FuzzySuggestModal<TFile> {
-					getItems(): TFile[] {
-						return archives;
-					}
-					getItemText(item: TFile): string {
-						return item.path;
-					}
-					onChooseItem(item: TFile): void {
-						void importChatsFromFile(plugin, item);
-					}
-				}
-				new ChatArchiveSuggester(plugin.app).open();
+				void pickAndImportChats(plugin);
 			});
 		});
+
+	new Setting(sectionEl)
+		.setName("Export folder")
+		.setDesc(
+			"Vault folder for chat, settings and diagnostics exports. Leave empty for the vault root. Created on first export.",
+		)
+		.addText((text) =>
+			text
+				.setPlaceholder("Vault root")
+				.setValue(plugin.settings.exportFolder)
+				.onChange(async (value) => {
+					plugin.settings.exportFolder = value.trim();
+					await saveSettings();
+				}),
+		);
 
 	new Setting(sectionEl)
 		.setName("Chat storage format")
@@ -335,57 +333,5 @@ async function importFromFile(
 		);
 	} catch (e: any) {
 		new Notice(`Import failed: ${e.message}`, 5000);
-	}
-}
-
-async function importChatsFromFile(
-	plugin: ObsidianAIPlugin,
-	file: TFile,
-): Promise<void> {
-	try {
-		const content = await plugin.app.vault.read(file);
-		const imported = parseSessionArchive(content, file.basename);
-		let existingIds: Set<string>;
-		let currentData: Awaited<
-			ReturnType<typeof plugin.loadChatData>
-		> | null = null;
-		if (plugin.sessionState) {
-			const owner = plugin.sessionState;
-			await owner.initialize();
-			existingIds = new Set([
-				...owner.getSnapshot().sessions.map((session) => session.id),
-				...(owner.getSnapshot().deletedSessionIds ?? []),
-			]);
-		} else {
-			currentData = await plugin.loadChatData({ hydrate: true });
-			existingIds = new Set([
-				...currentData.sessions.map((session) => session.id),
-				...(currentData.deletedSessionIds ?? []),
-			]);
-		}
-
-		const { sessions, copiedIdCount } = makeImportedSessionsUnique(
-			imported,
-			existingIds,
-		);
-
-		if (plugin.sessionState) {
-			for (const session of sessions)
-				plugin.sessionState.addSession(session);
-			await plugin.sessionState.flush();
-		} else {
-			if (!currentData)
-				throw new Error("Could not load current saved chats.");
-			await plugin.saveChatData({
-				...currentData,
-				sessions: [...currentData.sessions, ...sessions],
-			});
-		}
-		new Notice(
-			`Imported ${sessions.length} saved chat${sessions.length === 1 ? "" : "s"}${copiedIdCount ? ` (${copiedIdCount} added as copies)` : ""}.`,
-			5000,
-		);
-	} catch (error) {
-		new Notice(`Chat import failed: ${(error as Error).message}`, 5000);
 	}
 }
