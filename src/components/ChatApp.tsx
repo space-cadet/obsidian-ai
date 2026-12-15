@@ -699,6 +699,7 @@ const ChatApp: React.FC<ChatAppProps> = ({
 	} = useContextItems(
 		plugin,
 		sessionsRef,
+		activeSessionId,
 		activeSessionIdRef,
 		updateSessionMetadata,
 		setWasTruncated,

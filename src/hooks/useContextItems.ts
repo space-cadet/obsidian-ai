@@ -1,4 +1,10 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import {
+	useState,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+} from "react";
 import { WorkspaceLeaf, MarkdownView } from "obsidian";
 import type { ChatPluginLike } from "../views/ObsidianAIChatView";
 import type { ChatSession, ContextItem } from "../types";
@@ -20,6 +26,7 @@ export interface UseContextItemsResult {
 export function useContextItems(
 	plugin: ChatPluginLike,
 	sessionsRef: React.MutableRefObject<ChatSession[]>,
+	activeSessionId: string | null,
 	activeSessionIdRef: React.MutableRefObject<string | null>,
 	updateSessionMetadata: (
 		sessionId: string,
@@ -67,10 +74,12 @@ export function useContextItems(
 			plugin.app.workspace.off("active-leaf-change", onLeafChange as any);
 	}, [plugin]);
 
-	// Sync contextItems when active session changes
+	// Sync contextItems when the active session changes. The session id is a
+	// dependency (a ref would never re-run this effect) and the layout effect
+	// runs before the persist effect below, so a session never inherits the
+	// previous session's notes.
 	const prevActiveSessionIdRef = useRef<string | null>(null);
-	useEffect(() => {
-		const activeSessionId = activeSessionIdRef.current;
+	useLayoutEffect(() => {
 		if (activeSessionId === prevActiveSessionIdRef.current) return;
 		prevActiveSessionIdRef.current = activeSessionId;
 		const s = sessionsRef.current.find((s) => s.id === activeSessionId);
@@ -79,7 +88,7 @@ export function useContextItems(
 			setContextItems(sessionItems);
 		}
 		setWasTruncated(false);
-	}, [activeSessionIdRef, sessionsRef, setWasTruncated]);
+	}, [activeSessionId, sessionsRef, setWasTruncated, setContextItems]);
 
 	// Persist contextItems to the current session whenever they change
 	useEffect(() => {
