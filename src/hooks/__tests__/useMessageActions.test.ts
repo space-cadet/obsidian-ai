@@ -1125,6 +1125,44 @@ describe("useMessageActions", () => {
 	});
 
 	describe("handleSend — single chat remote attribution", () => {
+		it("clears streaming state when the request is over the context budget", async () => {
+			const patchRuntime = vi.fn();
+			const session = {
+				id: "session-1",
+				messages: [],
+				title: "Test",
+				createdAt: 1,
+				updatedAt: 1,
+				contextItems: [],
+			} as any;
+			const deps = makeDeps({
+				plugin: {
+					...mockPlugin,
+					settings: { ...mockPlugin.settings, maxRequestTokens: 1 },
+					chatapi: { streamChat: vi.fn() },
+				} as any,
+				sessionsRef: { current: [session] },
+				messagesRef: { current: [] },
+				patchRuntime,
+				ui: {
+					...makeDeps().ui,
+					selectedProfileIds: new Set(["p1"]),
+				},
+			});
+			const { result } = renderHook(() => useMessageActions(deps));
+			await act(async () => {
+				await result.current.handleSend("too large");
+			});
+
+			expect(patchRuntime).toHaveBeenLastCalledWith(
+				"session-1",
+				expect.objectContaining({
+					isStreaming: false,
+					controller: null,
+				}),
+			);
+		});
+
 		it("attributes remote user messages in history", async () => {
 			const streamChat = vi.fn(async function* () {
 				yield "response";
