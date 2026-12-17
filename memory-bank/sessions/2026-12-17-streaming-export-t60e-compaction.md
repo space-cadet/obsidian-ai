@@ -20,11 +20,10 @@ Diagnosed and fixed an Android OOM crash during bulk chat export, added **Genera
 ## Live Acceptance & Verification
 
 - Initial commit `a7265e3` verified live on Android (162 MiB export, tool-call streaming, T17a Dataview, T69a Codex auth).
-- After merging `origin/main` (`674c028`) and addressing all code-review findings: 795/795 Vitest tests across 97 suites and production esbuild bundle pass (pending user commit; Android re-install/retest still needed for the post-review build).
+- After merging `origin/main` (`674c028`) and addressing all code-review findings (`f47eaad`): 795/795 Vitest tests across 97 suites and `npm run build` (`tsc -noEmit -skipLibCheck` + production `esbuild`) pass. Unrelated T40/T77 WIP parked on `wip/t40-shared-account` (`8f531ff`). Android re-install/retest still needed for the post-review build.
 
 ## Remaining Follow-Ups
 
-- Commit the merged `fix/streaming-chat-export` review fixes (and restore stashed unrelated T40 files afterwards).
-- Re-install and retest the updated build on Android.
+- Re-install and retest the updated `f47eaad` build on Android.
 - Content-addressed disk attachment blob store (`attachments/<sha256>.<ext>`) + `inspect_attachment` tool + WebDAV blob sync.
 - Generic streaming phase indicator (*Thinking → Preparing → Executing → Waiting*) in `ChatMessages.tsx`.

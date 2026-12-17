@@ -1,6 +1,6 @@
 # Active Context
 
-*Last Updated: 2026-12-18 00:45:00 IST*
+*Last Updated: 2026-12-18 00:50:00 IST*
 
 ## 2026-12-18 — T20/T60e/T48/T15/T17a Streaming export, tool-call streaming, compaction UX, and Android fixes
 
@@ -9,8 +9,8 @@
 - **Compaction, `!debug` UX & PDF elision (T48/T48c/T15)**: Added active `session_id` + `start_message_index=0` retrieval hint to `formatCompactionSummary`, real attachment/media token weight to compaction planning and hysteresis, an inline `Compacted N earlier messages · View summary` divider in the chat stream, `!debug compaction` + `!` command autocomplete popup, temporary modal display for `!debug` output, toast-only success for `!debug compact`, and PDF base64 replay elision in `historyBuilder.ts`.
 - **Chat UI & lifecycle fixes (T15)**: Added **Generate title** before **Generate tags** in the overflow menu, scoped edit-state reset strictly to the specific edit being resubmitted, and suppressed spurious background auto-title error toasts (`{ silent: true }`).
 - **Live acceptance**: User confirmed **T17a** (Dataview) and **T69a** (Codex auth) work live.
-- **Branch state**: Committed initial pass at `a7265e3` on `fix/streaming-chat-export`; merged `origin/main` (`674c028`) and applied all code-review fixes (795/795 Vitest tests across 97 suites + production esbuild pass; pending user commit; unrelated T40 tracked edits preserved in `git stash`).
-- See `sessions/2026-12-17-streaming-export-t60e-compaction.md` and `edits/2026-12-18/002300-T20-T60e-T48.md`.
+- **Branch state**: Committed initial pass at `a7265e3` and merged `origin/main` (`674c028`) + all code-review fixes at `f47eaad` on `fix/streaming-chat-export` (`npm run build` and 795/795 Vitest tests across 97 suites pass); unrelated T40/T77 WIP parked on `wip/t40-shared-account` (`8f531ff`).
+- See `sessions/2026-12-17-streaming-export-t60e-compaction.md`, `edits/2026-12-18/002300-T20-T60e-T48.md`, and `edits/2026-12-18/005000-T79-T60e-T48-review-fixes.md`.
 
 ### 2026-12-14 — T79 chat export/import consolidation
 

@@ -1,13 +1,13 @@
 # Session Cache
 
-*Last Updated: 2026-12-18 00:45:00 IST*
+*Last Updated: 2026-12-18 00:50:00 IST*
 
 ## 2026-12-18 — T20/T60e/T48/T15/T17a Streaming export, tool-call streaming, compaction UX, and Android fixes
 
 - Ported streaming chat export (`md`/`json`/`jsonl`) into `src/chatArchive/` (`streamChatExportToSink` + `streamToVault`), preserving Markdown YAML frontmatter, `hydrated` stripping, and unreadable-chat warnings/reporting.
 - Fixed OpenResponses `item_id` ↔ `call_id` correlation and finalize-only execution; added streaming partial-argument preview to provisional tool cards (T60e).
 - Fixed compaction media-token weighting and `start_message_index=0` retrieval hint; scoped edit-state reset on send to the specific edit being resubmitted.
-- Committed initial pass at `a7265e3` on `fix/streaming-chat-export`; merged `origin/main` (`674c028`) and addressed review findings (pending user commit; unrelated T40 tracked edits preserved in `git stash`).
+- Committed initial pass at `a7265e3` and merged `origin/main` (`674c028`) + code-review fixes at `f47eaad` on `fix/streaming-chat-export` (`npm run build` + 795/795 Vitest tests pass); unrelated T40/T77 WIP parked on `wip/t40-shared-account` (`8f531ff`).
 - See `sessions/2026-12-17-streaming-export-t60e-compaction.md`.
 
 ## 2026-12-14 — T79 chat export/import consolidation

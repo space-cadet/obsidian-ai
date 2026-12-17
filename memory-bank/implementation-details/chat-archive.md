@@ -1,7 +1,7 @@
 # Chat Archive (export / import)
 
 *Created: 2026-12-14 19:06:36 IST*
-*Last Updated: 2026-12-14 19:06:36 IST*
+*Last Updated: 2026-12-18 00:50:00 IST*
 
 Task: [T79](../tasks/T79.md). Code: `src/chatArchive/`.
 
@@ -9,13 +9,13 @@ Task: [T79](../tasks/T79.md). Code: `src/chatArchive/`.
 
 | File | Role |
 |------|------|
-| `serialize.ts` | MD / JSON / JSONL serialization, filenames; strips `hydrated` |
-| `resolve.ts` | Loads messages of index-only chats via `peekSessionMessages`; failures flagged `_messagesUnavailable` |
+| `serialize.ts` | MD / JSON / JSONL serialization (`serializeChatExport`, `streamChatExportToSink`), filenames; strips `hydrated` |
+| `resolve.ts` | Loads messages of index-only chats via `peekSessionMessages` (`resolveSingleSessionForExport`, `resolveSessionsForExport`); failures flagged `_messagesUnavailable` |
 | `frontmatter.ts` | Writes/reads Markdown YAML frontmatter (JSON-valued, valid YAML) |
 | `parse.ts`, `parseMarkdown.ts` | JSON, JSONL and Markdown import; `parseSessionArchiveDetailed` returns `{ sessions, skipped }` |
 | `detect.ts`, `scan.ts` | Name-only candidate list (`.json`, `.jsonl`, `.md`; excludes `chat-lab-settings*`); no file reads |
 | `importPlan.ts` | `planImport`: new vs duplicate chats |
-| `saveToVault.ts` | Single save helper; `exportFolder`; timestamp retry only on "already exists" |
+| `saveToVault.ts` | Vault save helpers (`saveToVault`, `streamToVault` incremental `create`+`append`); `exportFolder`; timestamp retry only on "already exists" |
 | `actions.ts` | `exportChats`, `importChatsFromFiles`, `pickAndImportChats` |
 | `requests.ts` | Lets commands ask the chat view to open History (optionally Select mode) |
 
@@ -24,6 +24,7 @@ Task: [T79](../tasks/T79.md). Code: `src/chatArchive/`.
 ## Export rules
 
 - Index-only chats are read with a pure peek; resolved copies are export-local.
+- Vault exports stream incrementally via `streamChatExportToSink` + `streamToVault` (one session in RAM at a time, yielding between sessions) so large bulk exports avoid OOM on mobile. Multi-session Markdown runs an O(1)-memory metadata preflight before writing YAML frontmatter.
 - Unreadable chats: metadata kept, `_messagesUnavailable: true` (JSON/JSONL),
   `messagesUnavailable: true` in frontmatter (Markdown), Notice lists them.
 - Markdown frontmatter keys: `chatlab` (version 1), `id`, `title`, `created`,
