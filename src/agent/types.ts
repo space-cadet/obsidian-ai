@@ -8,6 +8,8 @@ export interface ToolCall {
 	 * with the matching function call on the next step.
 	 */
 	providerMetadata?: Record<string, unknown>;
+	/** Transient UI-only flag while tool arguments are still streaming. Never persisted. */
+	isProvisional?: boolean;
 }
 
 import type { ProviderTokenUsage } from "../types";
@@ -159,6 +161,9 @@ export interface ToolResult {
 export type StreamEvent =
 	| { type: "text-delta"; text: string }
 	| { type: "reasoning-delta"; text: string }
+	| { type: "tool-input-start"; toolCallId: string; toolName: string }
+	| { type: "tool-input-delta"; toolCallId: string; delta: string }
+	| { type: "tool-input-end"; toolCallId: string }
 	| { type: "tool-call"; call: ToolCall }
 	| { type: "tool-result"; callId: string; result: unknown }
 	| { type: "tool-error"; callId: string; error: string }

@@ -32,6 +32,11 @@ export const BUILTIN_BANG_COMMANDS: BuiltinCommandReference[] = [
 			"Show context items and attachments on the last user message.",
 	},
 	{
+		command: "!debug compaction",
+		description:
+			"Show whether compaction has been applied and inspect the active summary.",
+	},
+	{
 		command: "!debug compact",
 		description:
 			"Run compaction now, save the validated summary, and keep the full transcript.",

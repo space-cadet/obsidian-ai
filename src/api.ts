@@ -85,12 +85,14 @@ export class ChatApiManager {
 		message: string,
 		profile?: ProviderProfile,
 		signal?: AbortSignal,
+		options?: { silent?: boolean },
 	): Promise<string> {
 		const result = await this.callApiWithTelemetry(
 			systemMessage,
 			message,
 			profile,
 			signal,
+			options,
 		);
 		return result.text;
 	}
@@ -101,6 +103,7 @@ export class ChatApiManager {
 		message: string,
 		profile?: ProviderProfile,
 		signal?: AbortSignal,
+		options?: { silent?: boolean },
 	): Promise<ApiCallTelemetryResult> {
 		const startedAt = Date.now();
 		const requestTokenEstimate =
@@ -110,9 +113,11 @@ export class ChatApiManager {
 			this.app,
 		);
 		if (!model) {
-			new Notice(
-				"⚠️ Chat client is not initialized. Please check your settings.",
-			);
+			if (!options?.silent) {
+				new Notice(
+					"⚠️ Chat client is not initialized. Please check your settings.",
+				);
+			}
 			return {
 				text: "⚠️ Chat client is not available.",
 				errorMessage: "Chat client is not available.",
@@ -159,7 +164,9 @@ export class ChatApiManager {
 				throw error;
 			}
 			console.error("Error calling the chat model:", error);
-			new Notice(`❌ Error calling the chat model: ${error.message}`);
+			if (!options?.silent) {
+				new Notice(`❌ Error calling the chat model: ${error.message}`);
+			}
 			return {
 				text: "⚠️ Failed to generate a response. Please try again later.",
 				errorMessage: error?.message || "Failed to generate a response.",

@@ -21,6 +21,28 @@ export class ChatTurnOutput {
 	}
 
 	recordToolCall(call: ToolCall): ContentPart[] {
+		const existingCallIdx = this.toolCalls.findIndex(
+			(entry) => entry.call.toolCallId === call.toolCallId,
+		);
+		if (existingCallIdx >= 0) {
+			this.toolCalls[existingCallIdx] = {
+				...this.toolCalls[existingCallIdx],
+				call,
+			};
+			const existingPartIdx = this.contentParts.findIndex(
+				(part) =>
+					part.type === "tool_call" &&
+					part.call.toolCallId === call.toolCallId,
+			);
+			if (existingPartIdx >= 0) {
+				const part = this.contentParts[existingPartIdx];
+				if (part.type === "tool_call") {
+					this.contentParts[existingPartIdx] = { ...part, call };
+				}
+			}
+			return [...this.contentParts];
+		}
+
 		const pendingText = this.cleanText(
 			this.text.slice(this.textCheckpoint),
 		);
@@ -84,10 +106,22 @@ export class ChatTurnOutput {
 	}
 
 	snapshot(): ChatTurnOutputSnapshot {
+		const stripProvisional = (call: ToolCall): ToolCall => {
+			if (!call.isProvisional) return call;
+			const { isProvisional: _isProvisional, ...clean } = call;
+			return clean;
+		};
 		return {
 			text: this.text,
-			toolCalls: [...this.toolCalls],
-			contentParts: [...this.contentParts],
+			toolCalls: this.toolCalls.map((entry) => ({
+				...entry,
+				call: stripProvisional(entry.call),
+			})),
+			contentParts: this.contentParts.map((part) =>
+				part.type === "tool_call"
+					? { ...part, call: stripProvisional(part.call) }
+					: part,
+			),
 		};
 	}
 }

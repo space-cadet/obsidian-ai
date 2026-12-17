@@ -1,7 +1,7 @@
 import React from "react";
 import { ContextItem } from "../types";
 
-export type AutoType = "mention" | "slash" | "wikilink";
+export type AutoType = "mention" | "slash" | "bang" | "wikilink";
 
 export interface AutoCandidate {
 	key: string;
@@ -53,6 +53,16 @@ export function detectAutocomplete(
 		return {
 			type: "slash",
 			query: slashMatch[1],
+			start: 0,
+			end: cursorPos,
+		};
+	}
+
+	const bangMatch = beforeCursor.match(/^!([^\n]*)$/);
+	if (bangMatch) {
+		return {
+			type: "bang",
+			query: bangMatch[1],
 			start: 0,
 			end: cursorPos,
 		};

@@ -40,6 +40,10 @@ import {
 	getSessionTotalTokens,
 	sessionMessageCount,
 } from "../lib/sessionUtils";
+import {
+	generateSessionTitle,
+	generateSessionTitleLLM,
+} from "../lib/sessionTitle";
 import { buildSystemPrompt } from "../lib/systemPrompt";
 import { useChatSession } from "../hooks/useChatSession";
 import { useChatUI } from "../hooks/useChatUI";
@@ -978,6 +982,44 @@ const ChatApp: React.FC<ChatAppProps> = ({
 
 	const hasHistory = savedSessions.length > 0;
 
+	const handleGenerateSessionTitle = useCallback(async () => {
+		const session = activeSessionId
+			? sessionsRef.current.find((item) => item.id === activeSessionId)
+			: undefined;
+		if (!session || session.messages.length === 0) {
+			new Notice("This session has no messages to name yet.");
+			return;
+		}
+		const profile = getActiveProviderProfile(plugin.settings);
+		const notice = new Notice("Generating title…", 0);
+		try {
+			const llmTitle = await generateSessionTitleLLM(
+				session.messages.slice(0, 6),
+				profile,
+				plugin.chatapi,
+			);
+			const title = llmTitle || generateSessionTitle(session.messages);
+			const latestSession = plugin.sessionState
+				?.getSnapshot()
+				.sessions.find((item) => item.id === session.id);
+			if (!latestSession) {
+				notice.hide();
+				new Notice("This session is no longer available.");
+				return;
+			}
+			updateSessionMetadata(session.id, {
+				title,
+				updatedAt: Date.now(),
+			});
+			await plugin.sessionState?.flush();
+			notice.hide();
+			new Notice(`Title updated: ${title}`);
+		} catch (error) {
+			notice.hide();
+			new Notice("Could not generate title: " + String(error));
+		}
+	}, [activeSessionId, plugin, sessionsRef, updateSessionMetadata]);
+
 	const handleGenerateSessionTags = useCallback(async () => {
 		const session = activeSessionId
 			? sessionsRef.current.find((item) => item.id === activeSessionId)
@@ -1184,6 +1226,7 @@ const ChatApp: React.FC<ChatAppProps> = ({
 					onToggleAutoApprove={handleToggleAutoApprove}
 					onToggleAutoName={handleToggleAutoName}
 					onManualRename={handleManualRename}
+					onGenerateTitle={handleGenerateSessionTitle}
 					onGenerateTags={handleGenerateSessionTags}
 					onToggleZenMode={ui.toggleZenMode}
 					onToggleDebateMode={ui.toggleDebateMode}
@@ -1242,6 +1285,7 @@ const ChatApp: React.FC<ChatAppProps> = ({
 				sessionId={activeSessionId}
 				contextItems={contextItems}
 				messages={messages}
+				compactionMetadata={activeSession?.compactionMetadata}
 				currentAiMessage={activeRuntime.currentAiMessage}
 				currentContentParts={activeRuntime.currentContentParts}
 				isStreaming={activeRuntime.isStreaming}

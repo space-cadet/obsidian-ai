@@ -218,19 +218,37 @@ function buildReplayContent(
 		return replayText;
 	}
 
-	// History replays must not carry image parts: the Vercel AI SDK requires
-	// an image-capable endpoint whenever ANY message in the payload has an
-	// image part, which would force every later text-only send onto an image
-	// model. Replace old image parts with a text placeholder; the persisted
-	// transcript keeps the real parts and new attachments still send as
-	// images via the current-message path.
+	// History replays must not carry raw image or file (PDF) base64 payloads:
+	// - Image parts force every later text-only send onto an image-capable endpoint.
+	// - File (PDF) base64 parts bloat every subsequent turn by megabytes.
+	// Replace older media parts with compact references (including filename/path
+	// when available); the persisted transcript keeps the real parts and new
+	// attachments still send in full via the current-message path.
 	const replayParts = (
 		message.resolvedParts as import("../api").MessageContentPart[]
-	).map((part) =>
-		part?.type === "image"
-			? { type: "text" as const, text: "[image attached]" }
-			: normalizeModelContentPart(part),
-	);
+	).map((part, index) => {
+		const att = message.attachments?.[index];
+		const label = att
+			? `${att.name}${att.path ? ` (${att.path})` : ""}`
+			: undefined;
+		if (part?.type === "image") {
+			return {
+				type: "text" as const,
+				text: label
+					? `[image attached: ${label}]`
+					: "[image attached]",
+			};
+		}
+		if (part?.type === "file") {
+			return {
+				type: "text" as const,
+				text: label
+					? `[file attached: ${label} — use read_pdf or read_note if you need to inspect it again]`
+					: "[file attached]",
+			};
+		}
+		return normalizeModelContentPart(part);
+	});
 
 	return [{ type: "text", text: replayText }, ...replayParts];
 }

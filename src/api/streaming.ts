@@ -100,6 +100,26 @@ export async function* streamChatWithTools(
 			case "text-delta":
 				yield { type: "text-delta", text: part.text };
 				break;
+			case "tool-input-start":
+				yield {
+					type: "tool-input-start",
+					toolCallId: part.id,
+					toolName: prepared.restoreName(part.toolName),
+				};
+				break;
+			case "tool-input-delta":
+				yield {
+					type: "tool-input-delta",
+					toolCallId: part.id,
+					delta: part.delta,
+				};
+				break;
+			case "tool-input-end":
+				yield {
+					type: "tool-input-end",
+					toolCallId: part.id,
+				};
+				break;
 			case "tool-call":
 				yield {
 					type: "tool-call",

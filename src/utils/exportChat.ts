@@ -34,6 +34,114 @@ function getToolParts(message: ChatMessage) {
 	}));
 }
 
+function buildSessionDebugTelemetry(
+	session: ChatSession,
+	fields: DebugTelemetrySettings,
+): Record<string, unknown> {
+	const sessionTelemetry: Record<string, unknown> = {
+		sessionId: session.id,
+		messages: session.messages.map((message, index) => {
+			const telemetry: Record<string, unknown> = {
+				messageId: message.id,
+				index,
+				role: message.role,
+			};
+
+			if (fields.includeProviderUsage && message.providerUsage) {
+				telemetry.providerUsage = message.providerUsage;
+			}
+			if (fields.includeRequestEstimates) {
+				telemetry.messageEstimatedTokens = message.estimatedTokens;
+				telemetry.requestTokenEstimate = message.requestTokenEstimate;
+			}
+			if (fields.includeRequestBreakdown && message.agentStepTelemetry) {
+				telemetry.agentSteps = message.agentStepTelemetry.map(
+					(step) => {
+						const stepTelemetry: Record<string, unknown> = {
+							step: step.step,
+						};
+						if (fields.includeRequestEstimates) {
+							stepTelemetry.requestTokenEstimate =
+								step.requestTokenEstimate;
+							stepTelemetry.toolSchemaTokens =
+								step.toolSchemaTokens;
+							stepTelemetry.historyTokens = step.historyTokens;
+							stepTelemetry.continuationTokens =
+								step.continuationTokens;
+							stepTelemetry.toolResultTokens =
+								step.toolResultTokens;
+						}
+						if (fields.includeProviderUsage && step.providerUsage) {
+							stepTelemetry.providerUsage = step.providerUsage;
+						}
+						return stepTelemetry;
+					},
+				);
+			}
+			if (fields.includeToolDetails) {
+				telemetry.toolCalls = getToolParts(message).map((part) => ({
+					callId: part.call.toolCallId,
+					toolName: part.call.toolName,
+					args: part.call.args,
+					result: part.result
+						? {
+								ok: !part.result.error,
+								resultChars: part.result.error
+									? undefined
+									: (part.result.content ?? "").length,
+								error: part.result.error,
+								hasMore: part.result.has_more,
+							}
+						: undefined,
+				}));
+			}
+			if (fields.includeContextMetadata && message.contextItems) {
+				telemetry.contextItems = message.contextItems;
+			}
+			if (fields.includeModelTiming) {
+				telemetry.modelName = message.modelName;
+				telemetry.responseTimeMs = message.responseTimeMs;
+			}
+
+			return telemetry;
+		}),
+	};
+
+	const compaction = session.compactionMetadata;
+	if (compaction) {
+		const compactionTelemetry: Record<string, unknown> = {
+			sourceMessageCount: compaction.sourceMessageIds.length,
+			sourceToolCallCount: compaction.sourceToolCallIds.length,
+			summarizedThroughMessageId: compaction.summarizedThroughMessageId,
+			createdAt: compaction.createdAt,
+		};
+		if (fields.includeRequestEstimates) {
+			compactionTelemetry.requestTokenEstimate =
+				compaction.telemetry?.requestTokenEstimate;
+		}
+		if (
+			fields.includeProviderUsage &&
+			compaction.telemetry?.providerUsage
+		) {
+			compactionTelemetry.providerUsage =
+				compaction.telemetry.providerUsage;
+		}
+		if (fields.includeModelTiming) {
+			compactionTelemetry.model = compaction.model;
+			compactionTelemetry.responseTimeMs =
+				compaction.telemetry?.responseTimeMs;
+		}
+		if (fields.includeContextMetadata) {
+			compactionTelemetry.sourceMessageIds = compaction.sourceMessageIds;
+			compactionTelemetry.sourceToolCallIds =
+				compaction.sourceToolCallIds;
+		}
+		sessionTelemetry.compaction = compactionTelemetry;
+	}
+
+	return sessionTelemetry;
+}
+
 /** Build export-only telemetry without copying complete tool result content. */
 function buildDebugTelemetry(
 	sessions: ChatSession[],
@@ -45,125 +153,9 @@ function buildDebugTelemetry(
 	return {
 		enabled: true,
 		included: { ...fields },
-		sessions: sessions.map((session) => {
-			const sessionTelemetry: Record<string, unknown> = {
-				sessionId: session.id,
-				messages: session.messages.map((message, index) => {
-					const telemetry: Record<string, unknown> = {
-						messageId: message.id,
-						index,
-						role: message.role,
-					};
-
-					if (fields.includeProviderUsage && message.providerUsage) {
-						telemetry.providerUsage = message.providerUsage;
-					}
-					if (fields.includeRequestEstimates) {
-						telemetry.messageEstimatedTokens =
-							message.estimatedTokens;
-						telemetry.requestTokenEstimate =
-							message.requestTokenEstimate;
-					}
-					if (
-						fields.includeRequestBreakdown &&
-						message.agentStepTelemetry
-					) {
-						telemetry.agentSteps = message.agentStepTelemetry.map(
-							(step) => {
-								const stepTelemetry: Record<string, unknown> = {
-									step: step.step,
-								};
-								if (fields.includeRequestEstimates) {
-									stepTelemetry.requestTokenEstimate =
-										step.requestTokenEstimate;
-									stepTelemetry.toolSchemaTokens =
-										step.toolSchemaTokens;
-									stepTelemetry.historyTokens =
-										step.historyTokens;
-									stepTelemetry.continuationTokens =
-										step.continuationTokens;
-									stepTelemetry.toolResultTokens =
-										step.toolResultTokens;
-								}
-								if (
-									fields.includeProviderUsage &&
-									step.providerUsage
-								) {
-									stepTelemetry.providerUsage =
-										step.providerUsage;
-								}
-								return stepTelemetry;
-							},
-						);
-					}
-					if (fields.includeToolDetails) {
-						telemetry.toolCalls = getToolParts(message).map(
-							(part) => ({
-								callId: part.call.toolCallId,
-								toolName: part.call.toolName,
-								args: part.call.args,
-								result: part.result
-									? {
-											ok: !part.result.error,
-											resultChars: part.result.error
-												? undefined
-												: (part.result.content ?? "")
-														.length,
-											error: part.result.error,
-											hasMore: part.result.has_more,
-										}
-									: undefined,
-							}),
-						);
-					}
-					if (fields.includeContextMetadata && message.contextItems) {
-						telemetry.contextItems = message.contextItems;
-					}
-					if (fields.includeModelTiming) {
-						telemetry.modelName = message.modelName;
-						telemetry.responseTimeMs = message.responseTimeMs;
-					}
-
-					return telemetry;
-				}),
-			};
-
-			const compaction = session.compactionMetadata;
-			if (compaction) {
-				const compactionTelemetry: Record<string, unknown> = {
-					sourceMessageCount: compaction.sourceMessageIds.length,
-					sourceToolCallCount: compaction.sourceToolCallIds.length,
-					summarizedThroughMessageId:
-						compaction.summarizedThroughMessageId,
-					createdAt: compaction.createdAt,
-				};
-				if (fields.includeRequestEstimates) {
-					compactionTelemetry.requestTokenEstimate =
-						compaction.telemetry?.requestTokenEstimate;
-				}
-				if (
-					fields.includeProviderUsage &&
-					compaction.telemetry?.providerUsage
-				) {
-					compactionTelemetry.providerUsage =
-						compaction.telemetry.providerUsage;
-				}
-				if (fields.includeModelTiming) {
-					compactionTelemetry.model = compaction.model;
-					compactionTelemetry.responseTimeMs =
-						compaction.telemetry?.responseTimeMs;
-				}
-				if (fields.includeContextMetadata) {
-					compactionTelemetry.sourceMessageIds =
-						compaction.sourceMessageIds;
-					compactionTelemetry.sourceToolCallIds =
-						compaction.sourceToolCallIds;
-				}
-				sessionTelemetry.compaction = compactionTelemetry;
-			}
-
-			return sessionTelemetry;
-		}),
+		sessions: sessions.map((session) =>
+			buildSessionDebugTelemetry(session, fields),
+		),
 	};
 }
 
@@ -405,6 +397,199 @@ export function serializeChatExport(request: ChatExportRequest): string {
 				request.scope,
 				request.options,
 			);
+	}
+}
+
+export interface StreamingExportSink {
+	write: (chunk: string) => Promise<void>;
+	append: (chunk: string) => Promise<void>;
+}
+
+export interface StreamChatExportParams {
+	sessions: ChatSession[];
+	scope: ExportScope;
+	format: ExportFormat;
+	sink: StreamingExportSink;
+	options?: ChatExportOptions;
+	peekSessionMessages?: (sessionId: string) => Promise<ChatMessage[]>;
+	onProgress?: (completed: number, total: number) => void;
+	yieldBetweenSessions?: () => Promise<void>;
+}
+
+const defaultYield = () =>
+	new Promise<void>((resolve) => {
+		setTimeout(resolve, 0);
+	});
+
+async function resolveSessionForExport(
+	session: ChatSession,
+	peekSessionMessages?: (sessionId: string) => Promise<ChatMessage[]>,
+): Promise<ChatSession> {
+	if (!session.hydrated && session.messageCount != null && peekSessionMessages) {
+		const messages = (await peekSessionMessages(session.id)) ?? [];
+		if (messages.length > 0) {
+			return { ...session, messages };
+		}
+	}
+	return session;
+}
+
+function getSessionMessageCount(session: ChatSession): number {
+	return session.hydrated || session.messageCount == null
+		? session.messages.length
+		: session.messageCount;
+}
+
+/**
+ * Stream chat sessions incrementally to a write/append sink so large bulk
+ * exports never materialize a single multi-megabyte string in memory or cross
+ * mobile WebView IPC bridges in one payload.
+ */
+export async function streamChatExportToSink({
+	sessions,
+	scope,
+	format,
+	sink,
+	options,
+	peekSessionMessages,
+	onProgress,
+	yieldBetweenSessions = defaultYield,
+}: StreamChatExportParams): Promise<void> {
+	const total = sessions.length;
+	const telemetryFields =
+		options?.debugMode && options.debugTelemetry
+			? options.debugTelemetry
+			: undefined;
+
+	if (scope === "single" && total === 1) {
+		const resolved = await resolveSessionForExport(
+			sessions[0],
+			peekSessionMessages,
+		);
+		const content = serializeChatExport({
+			kind: "sessions",
+			sessions: [resolved],
+			scope: "single",
+			format,
+			options,
+		});
+		await sink.write(content);
+		onProgress?.(1, 1);
+		return;
+	}
+
+	const totalMessages = sessions.reduce(
+		(sum, s) => sum + getSessionMessageCount(s),
+		0,
+	);
+
+	if (format === "jsonl") {
+		let wroteAny = false;
+		for (let i = 0; i < total; i++) {
+			const resolved = await resolveSessionForExport(
+				sessions[i],
+				peekSessionMessages,
+			);
+			const lineObj = telemetryFields
+				? {
+						...resolved,
+						_debugTelemetry: buildSessionDebugTelemetry(
+							resolved,
+							telemetryFields,
+						),
+					}
+				: resolved;
+			const chunk = JSON.stringify(lineObj) + "\n";
+			if (!wroteAny) {
+				await sink.write(chunk);
+				wroteAny = true;
+			} else {
+				await sink.append(chunk);
+			}
+			onProgress?.(i + 1, total);
+			if (i + 1 < total) await yieldBetweenSessions();
+		}
+		if (!wroteAny) {
+			await sink.write("");
+		}
+		return;
+	}
+
+	if (format === "json") {
+		const telemetrySessions: Record<string, unknown>[] = [];
+		const header = `{"_exportedAt":${JSON.stringify(new Date().toISOString())},"_exportVersion":"1.0","count":${total},"totalMessages":${totalMessages},"sessions":[`;
+		await sink.write(header);
+		for (let i = 0; i < total; i++) {
+			const resolved = await resolveSessionForExport(
+				sessions[i],
+				peekSessionMessages,
+			);
+			if (telemetryFields) {
+				telemetrySessions.push(
+					buildSessionDebugTelemetry(resolved, telemetryFields),
+				);
+			}
+			const prefix = i === 0 ? "" : ",\n";
+			await sink.append(prefix + JSON.stringify(resolved));
+			onProgress?.(i + 1, total);
+			if (i + 1 < total) await yieldBetweenSessions();
+		}
+		if (telemetryFields) {
+			const telemetry = {
+				enabled: true,
+				included: { ...telemetryFields },
+				sessions: telemetrySessions,
+			};
+			await sink.append(
+				`],"_debugTelemetry":${JSON.stringify(telemetry)}}`,
+			);
+		} else {
+			await sink.append("]}");
+		}
+		return;
+	}
+
+	// Markdown
+	const telemetrySessions: Record<string, unknown>[] = [];
+	const header = `# Exported Chat Sessions\n\n*Exported:* ${formatDate(Date.now())}  \n*Total sessions:* ${total}  \n*Total messages:* ${totalMessages}\n\n---\n\n`;
+	await sink.write(header);
+
+	for (let i = 0; i < total; i++) {
+		const resolved = await resolveSessionForExport(
+			sessions[i],
+			peekSessionMessages,
+		);
+		if (telemetryFields) {
+			telemetrySessions.push(
+				buildSessionDebugTelemetry(resolved, telemetryFields),
+			);
+		}
+		const title =
+			resolved.title || `Chat ${formatDate(resolved.createdAt)}`;
+		const tags = sessionTagsToMarkdown(resolved.tags);
+		const sessionPrefix = i === 0 ? "" : "\n\n---\n\n";
+		await sink.append(
+			`${sessionPrefix}## Session ${i + 1}: ${title}\n\n*Created:* ${formatDate(resolved.createdAt)}  \n*Messages:* ${resolved.messages.length}${tags}\n\n`,
+		);
+		for (let m = 0; m < resolved.messages.length; m++) {
+			const msgPrefix = m === 0 ? "" : "\n---\n\n";
+			await sink.append(msgPrefix + messageToMarkdown(resolved.messages[m], m));
+		}
+		onProgress?.(i + 1, total);
+		if (i + 1 < total) await yieldBetweenSessions();
+	}
+
+	if (telemetryFields) {
+		const telemetry = {
+			enabled: true,
+			included: { ...telemetryFields },
+			sessions: telemetrySessions,
+		};
+		await sink.append(
+			`\n## Debug telemetry\n\n\`\`\`json\n${JSON.stringify(telemetry, null, 2)}\n\`\`\`\n\n`,
+		);
+	} else {
+		await sink.append("\n");
 	}
 }
 

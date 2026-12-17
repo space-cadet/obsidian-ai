@@ -1,6 +1,11 @@
-import React, { useEffect, useRef, useState, useCallback, memo } from "react";
-import { App } from "obsidian";
-import { ChatMessage, ContentPart } from "../types";
+import React, { useEffect, useRef, useState, useCallback, useMemo, memo } from "react";
+import { App, Component, MarkdownRenderer, Modal, Notice } from "obsidian";
+import { ChatMessage, CompactionMetadata, ContentPart } from "../types";
+import {
+	compactionMetadataMatchesTranscript,
+	formatCompactionSummary,
+	parseCompactionMetadata,
+} from "../context/semanticCompaction";
 import { createRoot } from "react-dom/client";
 import MessageBubble, { setupLinkInterception } from "./MessageBubble";
 import ToolCallNotification from "./presentational/ToolCallNotification";
@@ -263,6 +268,7 @@ interface ChatMessagesProps {
 	restoreScrollTop?: number;
 	onScrollPositionChange?: (sessionId: string, scrollTop: number) => void;
 	messages: ChatMessage[];
+	compactionMetadata?: CompactionMetadata;
 	currentAiMessage: string;
 	currentContentParts?: ContentPart[];
 	isStreaming: boolean;
@@ -344,6 +350,7 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
 	restoreScrollTop,
 	onScrollPositionChange,
 	messages,
+	compactionMetadata,
 	currentAiMessage,
 	currentContentParts,
 	isStreaming,
@@ -594,6 +601,52 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
 		setShowScrollBottom(false);
 	}, []);
 
+	const activeCompaction = useMemo(() => {
+		if (!compactionMetadata) return null;
+		const parsed = parseCompactionMetadata(compactionMetadata);
+		if (!parsed) return null;
+		const modelMessages = messages.filter((m) => !m.isDebug);
+		return compactionMetadataMatchesTranscript(parsed, modelMessages)
+			? parsed
+			: null;
+	}, [compactionMetadata, messages]);
+
+	const openCompactionSummaryModal = useCallback(() => {
+		if (!activeCompaction) return;
+		const summaryMd = formatCompactionSummary(activeCompaction.summary, {
+			sessionId: sessionId ?? undefined,
+			compactedMessageCount: activeCompaction.sourceMessageIds.length,
+		});
+		const modal = new Modal(app);
+		modal.titleEl.setText(
+			`Compacted Summary (${activeCompaction.sourceMessageIds.length} earlier messages)`,
+		);
+		const body = modal.contentEl.createDiv();
+		body.setCssStyles({
+			maxHeight: "65vh",
+			overflowY: "auto",
+			marginBottom: "12px",
+		});
+		const comp = new Component();
+		comp.load();
+		void MarkdownRenderer.render(app, summaryMd, body, "", comp);
+		const actions = modal.contentEl.createDiv();
+		actions.setCssStyles({
+			display: "flex",
+			justifyContent: "flex-end",
+			gap: "8px",
+		});
+		const copyBtn = actions.createEl("button", { text: "Copy" });
+		copyBtn.addEventListener("click", () => {
+			void navigator.clipboard?.writeText(summaryMd);
+			new Notice("Copied compaction summary.");
+		});
+		const closeBtn = actions.createEl("button", { text: "Close" });
+		closeBtn.addEventListener("click", () => modal.close());
+		modal.onClose = () => comp.unload();
+		modal.open();
+	}, [activeCompaction, app, sessionId]);
+
 	return (
 		<div
 			className="chat-messages-scroll-wrapper"
@@ -614,43 +667,103 @@ const ChatMessages: React.FC<ChatMessagesProps> = ({
 						</div>
 					)}
 					{messages.map((msg) => (
-						<MessageRow
-							key={msg.id}
-							msg={msg}
-							app={app}
-							renderMarkdown={renderMarkdown}
-							showThinking={showThinking}
-							onOpenPastSession={onOpenPastSession}
-							onAppend={onAppend}
-							onInsertAtCursor={onInsertAtCursor}
-							onApply={onApply}
-							onRetry={onRetry}
-							onEdit={onEdit}
-							onApplyToTarget={onApplyToTarget}
-							onCreateNote={onCreateNote}
-							onAppendToTarget={onAppendToTarget}
-							selectionMode={selectionMode}
-							selected={selectedMessageIds?.has(msg.id)}
-							onLongPress={onLongPress}
-							onToggleSelection={onToggleSelection}
-						/>
+						<React.Fragment key={msg.id}>
+							<MessageRow
+								msg={msg}
+								app={app}
+								renderMarkdown={renderMarkdown}
+								showThinking={showThinking}
+								onOpenPastSession={onOpenPastSession}
+								onAppend={onAppend}
+								onInsertAtCursor={onInsertAtCursor}
+								onApply={onApply}
+								onRetry={onRetry}
+								onEdit={onEdit}
+								onApplyToTarget={onApplyToTarget}
+								onCreateNote={onCreateNote}
+								onAppendToTarget={onAppendToTarget}
+								selectionMode={selectionMode}
+								selected={selectedMessageIds?.has(msg.id)}
+								onLongPress={onLongPress}
+								onToggleSelection={onToggleSelection}
+							/>
+							{activeCompaction &&
+								msg.id ===
+									activeCompaction.summarizedThroughMessageId && (
+									<div
+										className="chat-compaction-divider"
+										style={{
+											display: "flex",
+											alignItems: "center",
+											gap: "8px",
+											margin: "12px 0",
+											fontSize: "12px",
+											color: "var(--text-muted)",
+										}}
+									>
+										<span
+											style={{
+												flex: 1,
+												height: "1px",
+												background:
+													"var(--background-modifier-border)",
+											}}
+										/>
+										<button
+											type="button"
+											onClick={openCompactionSummaryModal}
+											style={{
+												background:
+													"var(--background-secondary)",
+												border: "1px solid var(--background-modifier-border)",
+												borderRadius: "999px",
+												padding: "2px 10px",
+												fontSize: "11px",
+												color: "var(--text-muted)",
+												cursor: "pointer",
+											}}
+										>
+											Compacted{" "}
+											{
+												activeCompaction
+													.sourceMessageIds.length
+											}{" "}
+											earlier messages · View summary
+										</button>
+										<span
+											style={{
+												flex: 1,
+												height: "1px",
+												background:
+													"var(--background-modifier-border)",
+											}}
+										/>
+									</div>
+								)}
+						</React.Fragment>
 					))}
-					{isStreaming && currentAiMessage && (
-						<StreamingBubble
-							content={currentAiMessage}
-							contentParts={currentContentParts}
-							app={app}
-							renderMarkdown={renderMarkdown}
-							onOpenPastSession={onOpenPastSession}
-						/>
-					)}
-					{isStreaming && !currentAiMessage && (
-						<div className="chat-typing-indicator">
-							<span />
-							<span />
-							<span />
-						</div>
-					)}
+					{isStreaming &&
+						(currentAiMessage ||
+							(currentContentParts &&
+								currentContentParts.length > 0)) && (
+							<StreamingBubble
+								content={currentAiMessage}
+								contentParts={currentContentParts}
+								app={app}
+								renderMarkdown={renderMarkdown}
+								onOpenPastSession={onOpenPastSession}
+							/>
+						)}
+					{isStreaming &&
+						!currentAiMessage &&
+						(!currentContentParts ||
+							currentContentParts.length === 0) && (
+							<div className="chat-typing-indicator">
+								<span />
+								<span />
+								<span />
+							</div>
+						)}
 					{typingUsers && typingUsers.length > 0 && (
 						<div className="chat-typing-indicator-remote">
 							<span className="chat-typing-indicator-remote-label">

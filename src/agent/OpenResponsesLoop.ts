@@ -119,15 +119,36 @@ export class OpenResponsesLoop {
 							name: event.name,
 							arguments: event.arguments,
 						});
+						this.onToolCall?.({
+							toolCallId: event.call_id,
+							toolName: event.name,
+							args: {},
+							isProvisional: true,
+						});
 						break;
 
-					case "function_call_done":
+					case "function_call_arguments_delta": {
+						const existing = this.pendingFunctionCalls.get(
+							event.call_id,
+						);
+						if (existing) {
+							existing.arguments += event.delta;
+						}
+						break;
+					}
+
+					case "function_call_done": {
 						// Complete function call — update with final arguments
+						const existing = this.pendingFunctionCalls.get(
+							event.call_id,
+						);
+						const resolvedName = event.name || existing?.name || "";
 						this.pendingFunctionCalls.set(event.call_id, {
-							name: event.name,
+							name: resolvedName,
 							arguments: event.arguments,
 						});
 						break;
+					}
 
 					case "finish":
 						lastResponseId = event.response_id;

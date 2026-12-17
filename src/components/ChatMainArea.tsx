@@ -27,6 +27,7 @@ interface ChatMainAreaProps {
 	sessionId: string | null;
 	contextItems: ContextItem[];
 	messages: ChatMessage[];
+	compactionMetadata?: import("../types").CompactionMetadata;
 	currentAiMessage: string;
 	currentContentParts: ContentPart[];
 	isStreaming: boolean;
@@ -87,6 +88,7 @@ const ChatMainArea: React.FC<ChatMainAreaProps> = ({
 	sessionId,
 	contextItems,
 	messages,
+	compactionMetadata,
 	currentAiMessage,
 	currentContentParts,
 	isStreaming,
@@ -153,6 +155,7 @@ const ChatMainArea: React.FC<ChatMainAreaProps> = ({
 				restoreScrollTop={restoreScrollTop}
 				onScrollPositionChange={onScrollPositionChange}
 				messages={messages}
+				compactionMetadata={compactionMetadata}
 				currentAiMessage={currentAiMessage}
 				currentContentParts={currentContentParts}
 				isStreaming={isStreaming}

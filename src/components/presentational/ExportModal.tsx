@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from "react";
-import { ChatSession } from "../../types";
+import { ChatMessage, ChatSession } from "../../types";
 import {
-	serializeChatExport,
 	generateFilename,
+	streamChatExportToSink,
 } from "../../utils/exportChat";
 import type { ExportFormat, ExportScope } from "../../utils/exportChat";
 import type { DebugTelemetrySettings } from "../../settings";
@@ -16,12 +16,19 @@ interface ExportModalProps {
 		app: {
 			vault: {
 				create: (path: string, content: string) => Promise<unknown>;
+				adapter?: {
+					exists: (path: string) => Promise<boolean>;
+					write: (path: string, data: string) => Promise<void>;
+					append: (path: string, data: string) => Promise<void>;
+					remove?: (path: string) => Promise<void>;
+				};
 			};
 		};
 		settings: {
 			debugMode: boolean;
 			debugTelemetry: DebugTelemetrySettings;
 		};
+		peekSessionMessages?: (sessionId: string) => Promise<ChatMessage[]>;
 	};
 	onClose: () => void;
 }
@@ -97,6 +104,34 @@ const ExportModal: React.FC<ExportModalProps> = ({
 		}
 	};
 
+	const resolveUniqueFilename = async (): Promise<string> => {
+		const adapter = plugin.app.vault.adapter;
+		const baseFilename = generateFilename(
+			scope,
+			format,
+			activeSession?.title,
+		);
+		if (!adapter?.exists) return baseFilename;
+		if (!(await adapter.exists(baseFilename))) return baseFilename;
+
+		const stamped = generateFilename(
+			scope,
+			format,
+			activeSession?.title,
+			true,
+		);
+		if (!(await adapter.exists(stamped))) return stamped;
+
+		const dotIdx = stamped.lastIndexOf(".");
+		const stem = dotIdx >= 0 ? stamped.slice(0, dotIdx) : stamped;
+		const ext = dotIdx >= 0 ? stamped.slice(dotIdx) : "";
+		for (let n = 2; n < 1000; n++) {
+			const candidate = `${stem}_${n}${ext}`;
+			if (!(await adapter.exists(candidate))) return candidate;
+		}
+		return `${stem}_${Date.now()}${ext}`;
+	};
+
 	const handleExport = async () => {
 		const targetSessions = getTargetSessions();
 		if (targetSessions.length === 0) {
@@ -105,49 +140,75 @@ const ExportModal: React.FC<ExportModalProps> = ({
 		}
 
 		setIsExporting(true);
-		setStatus("Exporting…");
+		setStatus(
+			targetSessions.length > 1
+				? `Exporting 0 / ${targetSessions.length}…`
+				: "Exporting…",
+		);
+
+		let filename = "";
+		let wroteFile = false;
+		const adapter = plugin.app.vault.adapter;
 
 		try {
-			const content = serializeChatExport({
-				kind: "sessions",
-				sessions: targetSessions,
-				scope,
-				format,
-				options: exportOptions,
-			});
+			filename = await resolveUniqueFilename();
 
-			const filename = generateFilename(
-				scope,
-				format,
-				activeSession?.title,
-			);
-			await plugin.app.vault.create(filename, content);
+			if (adapter?.write && adapter?.append) {
+				await streamChatExportToSink({
+					sessions: targetSessions,
+					scope,
+					format,
+					options: exportOptions,
+					peekSessionMessages: plugin.peekSessionMessages
+						? (id) => plugin.peekSessionMessages!(id)
+						: undefined,
+					onProgress: (completed, total) => {
+						if (total > 1) {
+							setStatus(`Exporting ${completed} / ${total}…`);
+						}
+					},
+					sink: {
+						write: async (chunk) => {
+							wroteFile = true;
+							await adapter.write(filename, chunk);
+						},
+						append: async (chunk) => {
+							await adapter.append(filename, chunk);
+						},
+					},
+				});
+			} else {
+				const chunks: string[] = [];
+				await streamChatExportToSink({
+					sessions: targetSessions,
+					scope,
+					format,
+					options: exportOptions,
+					peekSessionMessages: plugin.peekSessionMessages
+						? (id) => plugin.peekSessionMessages!(id)
+						: undefined,
+					sink: {
+						write: async (chunk) => {
+							chunks.push(chunk);
+						},
+						append: async (chunk) => {
+							chunks.push(chunk);
+						},
+					},
+				});
+				await plugin.app.vault.create(filename, chunks.join(""));
+			}
+
 			setStatus(`\u2713 Exported to ${filename}`);
 		} catch (err: any) {
-			if (err?.message?.includes("already exists")) {
-				// Retry with timestamp suffix
+			if (wroteFile && filename && adapter?.remove) {
 				try {
-					const filename = generateFilename(
-						scope,
-						format,
-						activeSession?.title,
-						true,
-					);
-					const content = serializeChatExport({
-						kind: "sessions",
-						sessions: targetSessions,
-						scope,
-						format,
-						options: exportOptions,
-					});
-					await plugin.app.vault.create(filename, content);
-					setStatus(`\u2713 Exported to ${filename}`);
-				} catch (err2: any) {
-					setStatus(`\u26A0 Export failed: ${err2.message}`);
+					await adapter.remove(filename);
+				} catch {
+					// Best-effort cleanup of partial export file.
 				}
-			} else {
-				setStatus(`\u26A0 Export failed: ${err.message}`);
 			}
+			setStatus(`\u26A0 Export failed: ${err?.message ?? String(err)}`);
 		} finally {
 			setIsExporting(false);
 		}

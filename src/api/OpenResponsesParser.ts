@@ -13,6 +13,12 @@ export interface OpenResponsesFunctionCall {
 	arguments: string; // JSON string, may be partial during streaming
 }
 
+export interface OpenResponsesFunctionCallArgumentsDelta {
+	type: "function_call_arguments_delta";
+	call_id: string;
+	delta: string;
+}
+
 export interface OpenResponsesFunctionCallDone {
 	type: "function_call_done";
 	call_id: string;
@@ -38,6 +44,7 @@ export interface OpenResponsesError {
 export type OpenResponsesEvent =
 	| OpenResponsesTextDelta
 	| OpenResponsesFunctionCall
+	| OpenResponsesFunctionCallArgumentsDelta
 	| OpenResponsesFunctionCallDone
 	| OpenResponsesFinish
 	| OpenResponsesError;
@@ -72,6 +79,31 @@ export function parseSseEvent(
 							item.call_id || item.id || `call_${Date.now()}`,
 						name: item.name,
 						arguments: item.arguments || "",
+					};
+				}
+				return null;
+			}
+
+			case "response.function_call_arguments.delta": {
+				const callId = payload.call_id || payload.item_id;
+				if (callId && typeof payload.delta === "string") {
+					return {
+						type: "function_call_arguments_delta",
+						call_id: callId,
+						delta: payload.delta,
+					};
+				}
+				return null;
+			}
+
+			case "response.function_call_arguments.done": {
+				const callId = payload.call_id || payload.item_id;
+				if (callId && typeof payload.arguments === "string") {
+					return {
+						type: "function_call_done",
+						call_id: callId,
+						name: payload.name || "",
+						arguments: payload.arguments,
 					};
 				}
 				return null;

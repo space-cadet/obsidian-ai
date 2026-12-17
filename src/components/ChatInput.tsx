@@ -12,6 +12,7 @@ import { createExternalAttachment } from "../context/AttachmentEngine";
 import { ChatPluginLike } from "../views/ObsidianAIChatView";
 import type { ThinkingModeOption } from "../api/thinkingModes";
 import ChatInputAttachments from "./ChatInputAttachments";
+import { BUILTIN_BANG_COMMANDS } from "../lib/builtinCommands";
 import {
 	AutocompleteMenu,
 	AutoCandidate,
@@ -73,12 +74,21 @@ function makeId(): string {
 	return crypto.randomUUID();
 }
 
+const BANG_COMMANDS: AutoCandidate[] = BUILTIN_BANG_COMMANDS.map((cmd) => ({
+	key: `bang:${cmd.command}`,
+	label: cmd.command,
+	icon: "🛠️",
+	type: "bang",
+	folderPath: cmd.description,
+}));
+
 function buildCandidates(
 	app: App,
 	plugin: ChatPluginLike,
 	type: AutoState["type"],
 ): AutoCandidate[] {
 	if (type === "slash") return SLASH_COMMANDS;
+	if (type === "bang") return BANG_COMMANDS;
 
 	const candidates: AutoCandidate[] = app.vault
 		.getMarkdownFiles()

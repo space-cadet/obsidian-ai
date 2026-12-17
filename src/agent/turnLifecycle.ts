@@ -1,4 +1,4 @@
-import { Notice, TFile } from "obsidian";
+import { Component, MarkdownRenderer, Modal, Notice, TFile } from "obsidian";
 import type { ChatPluginLike } from "../views/ObsidianAIChatView";
 import type {
 	ChatMessage,
@@ -223,21 +223,44 @@ export class TurnLifecycle {
 	}
 
 	private appendDebugMessageToSession(
-		sessionId: string,
+		_sessionId: string,
 		response: string,
 	): void {
 		const deps = this.getDeps();
-		const debugMsg: ChatMessage = {
-			id: makeId(),
-			role: "assistant",
-			content: response,
-			timestamp: Date.now(),
-			isDebug: true,
-		};
-		this.updateMessages(deps, sessionId, (messages) => [
-			...messages,
-			debugMsg,
-		]);
+		const modal = new Modal(deps.plugin.app);
+		modal.titleEl.setText("Chat Lab Debug");
+		const body = modal.contentEl.createDiv({
+			cls: "chat-debug-modal-body",
+		});
+		body.setCssStyles({
+			maxHeight: "65vh",
+			overflowY: "auto",
+			marginBottom: "12px",
+		});
+		const renderComp = new Component();
+		renderComp.load();
+		void MarkdownRenderer.render(
+			deps.plugin.app,
+			response,
+			body,
+			"",
+			renderComp,
+		);
+		const actions = modal.contentEl.createDiv();
+		actions.setCssStyles({
+			display: "flex",
+			justifyContent: "flex-end",
+			gap: "8px",
+		});
+		const copyBtn = actions.createEl("button", { text: "Copy" });
+		copyBtn.addEventListener("click", () => {
+			void navigator.clipboard?.writeText(response);
+			new Notice("Copied debug output.");
+		});
+		const closeBtn = actions.createEl("button", { text: "Close" });
+		closeBtn.addEventListener("click", () => modal.close());
+		modal.onClose = () => renderComp.unload();
+		modal.open();
 	}
 
 	private async callCompactionApi(
@@ -357,16 +380,10 @@ export class TurnLifecycle {
 			this.updateMetadata(deps, sessionId, {
 				compactionMetadata: metadata,
 			});
-			new Notice("Conversation compacted for future requests.");
-			return [
-				"**Compaction Test**",
-				"",
-				`✅ Summary validated and saved for ${summarized.length} older message(s).`,
-				`Kept the newest ${transcript.length - summarized.length} message(s) exact.`,
-				"The complete transcript remains unchanged; future model requests can use the saved summary.",
-				"",
-				formatCompactionSummary(parsed),
-			].join("\n");
+			new Notice(
+				`Compacted ${summarized.length} earlier message${summarized.length === 1 ? "" : "s"}.`,
+			);
+			return "";
 		} catch (error) {
 			const detail =
 				error instanceof Error ? error.message : String(error);
@@ -440,7 +457,9 @@ export class TurnLifecycle {
 				debugResult.action === "compact"
 					? await this.runManualCompaction(sessionId ?? undefined)
 					: debugResult.response || "";
-			this.appendDebugMessageToSession(sessionId ?? "", response);
+			if (response) {
+				this.appendDebugMessageToSession(sessionId ?? "", response);
+			}
 			return;
 		}
 
@@ -481,6 +500,11 @@ export class TurnLifecycle {
 				...messages,
 				userMsg,
 			]);
+			if (deps.activeSessionIdRef.current === currentActiveId) {
+				deps.ui.setIsEditing(false);
+				deps.ui.setOriginalMessages([]);
+				deps.ui.setEditMessageText("");
+			}
 			const controller = new AbortController();
 			deps.patchRuntime(currentActiveId, {
 				isStreaming: true,
@@ -700,6 +724,11 @@ export class TurnLifecycle {
 			...messages,
 			userMsg,
 		]);
+		if (deps.activeSessionIdRef.current === currentActiveId) {
+			deps.ui.setIsEditing(false);
+			deps.ui.setOriginalMessages([]);
+			deps.ui.setEditMessageText("");
+		}
 		this.updateMetadata(deps, currentActiveId, {
 			contextItems: sendContextItems,
 		});
@@ -795,7 +824,11 @@ export class TurnLifecycle {
 		);
 		let modelHistory = sessionMessagesAtStart;
 		let compactionSummary = existingSummary
-			? formatCompactionSummary(existingSummary.summary)
+			? formatCompactionSummary(existingSummary.summary, {
+					sessionId: currentActiveId,
+					compactedMessageCount:
+						existingSummary.sourceMessageIds.length,
+				})
 			: "";
 		if (
 			compactionPlan.shouldCompact &&

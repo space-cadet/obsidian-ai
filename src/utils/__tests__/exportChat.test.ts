@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ChatSession } from "../../types";
 import { DEFAULT_SETTINGS } from "../../settings";
-import { serializeChatExport, serializeToJSON } from "../exportChat";
+import {
+	serializeChatExport,
+	serializeToJSON,
+	streamChatExportToSink,
+} from "../exportChat";
 
 const session: ChatSession = {
 	id: "session-1",
@@ -195,5 +199,128 @@ describe("chat debug telemetry export", () => {
 
 		expect(JSON.parse(sessionExport).id).toBe(session.id);
 		expect(selectedMessages).toContain("🤖 Assistant");
+	});
+});
+
+describe("streamChatExportToSink", () => {
+	const makeSink = () => {
+		const writes: string[] = [];
+		const appends: string[] = [];
+		return {
+			writes,
+			appends,
+			sink: {
+				write: async (chunk: string) => {
+					writes.push(chunk);
+				},
+				append: async (chunk: string) => {
+					appends.push(chunk);
+				},
+			},
+			getOutput: () => writes.join("") + appends.join(""),
+		};
+	};
+
+	const unhydratedSession: ChatSession = {
+		id: "session-2",
+		title: "Unhydrated chat",
+		createdAt: 10,
+		updatedAt: 20,
+		contextItems: [],
+		hydrated: false,
+		messageCount: 1,
+		messages: [],
+	};
+
+	const peekedMessages = [
+		{
+			id: "m-peek-1",
+			role: "user" as const,
+			content: "Hello from disk",
+			timestamp: 15,
+		},
+	];
+
+	it("streams valid JSON incrementally, peeks unhydrated sessions, and reports progress", async () => {
+		const { sink, writes, appends, getOutput } = makeSink();
+		const peekSessionMessages = vi.fn().mockResolvedValue(peekedMessages);
+		const onProgress = vi.fn();
+		const yieldBetweenSessions = vi.fn().mockResolvedValue(undefined);
+
+		await streamChatExportToSink({
+			sessions: [session, unhydratedSession],
+			scope: "all",
+			format: "json",
+			sink,
+			peekSessionMessages,
+			onProgress,
+			yieldBetweenSessions,
+		});
+
+		expect(writes).toHaveLength(1);
+		expect(appends.length).toBeGreaterThanOrEqual(2);
+		expect(peekSessionMessages).toHaveBeenCalledTimes(1);
+		expect(peekSessionMessages).toHaveBeenCalledWith("session-2");
+		expect(onProgress).toHaveBeenNthCalledWith(1, 1, 2);
+		expect(onProgress).toHaveBeenNthCalledWith(2, 2, 2);
+		expect(yieldBetweenSessions).toHaveBeenCalledTimes(1);
+
+		const parsed = JSON.parse(getOutput());
+		expect(parsed.count).toBe(2);
+		expect(parsed.totalMessages).toBe(2);
+		expect(parsed.sessions).toHaveLength(2);
+		expect(parsed.sessions[1].messages).toHaveLength(1);
+		expect(parsed.sessions[1].messages[0].content).toBe("Hello from disk");
+	});
+
+	it("streams JSONL one session per write/append call", async () => {
+		const { sink, writes, appends, getOutput } = makeSink();
+		const peekSessionMessages = vi.fn().mockResolvedValue(peekedMessages);
+
+		await streamChatExportToSink({
+			sessions: [session, unhydratedSession],
+			scope: "all",
+			format: "jsonl",
+			sink,
+			peekSessionMessages,
+			options: {
+				debugMode: true,
+				debugTelemetry: DEFAULT_SETTINGS.debugTelemetry,
+			},
+			yieldBetweenSessions: async () => {},
+		});
+
+		expect(writes).toHaveLength(1);
+		expect(appends).toHaveLength(1);
+		const lines = getOutput().trim().split("\n");
+		expect(lines).toHaveLength(2);
+		expect(JSON.parse(lines[0])._debugTelemetry.sessionId).toBe(
+			"session-1",
+		);
+		expect(JSON.parse(lines[1]).messages[0].content).toBe(
+			"Hello from disk",
+		);
+	});
+
+	it("streams Markdown incrementally per message", async () => {
+		const { sink, writes, appends, getOutput } = makeSink();
+		const peekSessionMessages = vi.fn().mockResolvedValue(peekedMessages);
+
+		await streamChatExportToSink({
+			sessions: [session, unhydratedSession],
+			scope: "all",
+			format: "md",
+			sink,
+			peekSessionMessages,
+			yieldBetweenSessions: async () => {},
+		});
+
+		expect(writes).toHaveLength(1);
+		expect(appends.length).toBeGreaterThanOrEqual(4);
+		const output = getOutput();
+		expect(output).toContain("# Exported Chat Sessions");
+		expect(output).toContain("## Session 1: Debug export");
+		expect(output).toContain("## Session 2: Unhydrated chat");
+		expect(output).toContain("Hello from disk");
 	});
 });

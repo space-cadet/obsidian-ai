@@ -390,6 +390,16 @@ export class AgentLoop {
 					case "reasoning-delta":
 						stepReasoning += event.text;
 						break;
+					case "tool-input-start":
+						// Surface provisional tool card as soon as tool identity arrives;
+						// execution/approval remain strictly gated on complete tool-call.
+						this.opts.onToolCall({
+							toolCallId: event.toolCallId,
+							toolName: event.toolName,
+							args: {},
+							isProvisional: true,
+						});
+						break;
 					case "tool-call":
 						pendingCalls.push(event.call);
 						// Show a complete call as soon as the provider emits it. Tool

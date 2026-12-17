@@ -310,7 +310,24 @@ function textOf(
 			: rawResult;
 		return `${call.toolName} (${call.toolCallId}): ${resultText}`;
 	});
-	return [message.content, ...tools].filter(Boolean).join("\n");
+	const attachmentNotes = (message.attachments ?? []).map(
+		(att) => `[attachment: ${att.name} (${att.type})]`,
+	);
+	const resolvedMediaTokens = (message.resolvedParts ?? []).reduce(
+		(sum, part) => {
+			if (part.type === "image") return sum + 1000;
+			if (part.type === "file") {
+				return sum + Math.min(8000, Math.ceil(part.data.length / 16));
+			}
+			return sum;
+		},
+		0,
+	);
+	const mediaPad =
+		resolvedMediaTokens > 0 ? ` [${resolvedMediaTokens} media tokens]` : "";
+	return [message.content, ...attachmentNotes, ...tools]
+		.filter(Boolean)
+		.join("\n") + mediaPad;
 }
 
 const compactionInstruction =
@@ -337,14 +354,27 @@ export function buildCompactionPrompt(
 	return `${compactionInstruction}\n\n${boundedTranscript}`;
 }
 
+export interface CompactionSummaryProvenance {
+	sessionId?: string;
+	compactedMessageCount?: number;
+}
+
 export function formatCompactionSummary(
 	summary: Partial<CompactionSummary>,
+	provenance?: CompactionSummaryProvenance,
 ): string {
 	const value = { ...emptySummary, ...summary };
 	const section = (title: string, items: string[]) =>
 		`## ${title}\n${items.length ? items.map((item) => `- ${item}`).join("\n") : "- None recorded"}`;
+	const retrievalHint =
+		provenance?.sessionId &&
+		provenance.compactedMessageCount &&
+		provenance.compactedMessageCount > 0
+			? `Exact older turns (messages 0-${provenance.compactedMessageCount - 1}) remain in the local transcript. To verify exact wording, equations, paths, or earlier tool outputs, call read_chat_session with session_id="${provenance.sessionId}" (start_message=0) or read_tool_result.`
+			: null;
 	return [
 		"[Derived summary of earlier conversation - verify important details against the full transcript]",
+		...(retrievalHint ? [retrievalHint] : []),
 		section("Key Decisions", value.keyDecisions),
 		section("Tool Results", value.toolResults),
 		section("User Intent", value.userIntent),

@@ -44,6 +44,7 @@ interface ChatToolbarProps {
 	onToggleAutoApprove: () => void;
 	onToggleAutoName: () => void;
 	onManualRename: () => void;
+	onGenerateTitle?: () => void | Promise<void>;
 	onGenerateTags?: () => void | Promise<void>;
 	onToggleZenMode: () => void;
 	onToggleDebateMode: () => void;
@@ -87,6 +88,7 @@ const ChatToolbar: React.FC<ChatToolbarProps> = ({
 	onToggleAutoApprove,
 	onToggleAutoName,
 	onManualRename,
+	onGenerateTitle,
 	onGenerateTags,
 	onToggleZenMode,
 	onToggleDebateMode,
@@ -117,6 +119,7 @@ const ChatToolbar: React.FC<ChatToolbarProps> = ({
 					autoNameSessions={autoNameSessions}
 					onToggleAutoName={onToggleAutoName}
 					onManualRename={onManualRename}
+					onGenerateTitle={onGenerateTitle}
 					onGenerateTags={onGenerateTags}
 					profile={resolvedProfile}
 					selectedProfileIds={selectedProfileIds}

@@ -134,8 +134,15 @@ export async function generateSessionTitleLLM(
 	const prompt = `Conversation:\n${context}\n\nTitle:`;
 
 	try {
-		const result = await chatapi.callApi(system, prompt, profile);
+		const result = await chatapi.callApi(
+			system,
+			prompt,
+			profile,
+			undefined,
+			{ silent: true },
+		);
 		let title = result.trim();
+		if (title.startsWith("⚠️")) return null;
 		// Strip quotes if the model added them
 		title = title.replace(/^["']|["']$/g, "").trim();
 		if (title.length < 2 || title.length > 60) return null;

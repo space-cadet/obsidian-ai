@@ -18,6 +18,7 @@ interface ActionBarProps {
 	autoNameSessions: boolean;
 	onToggleAutoName: () => void;
 	onManualRename: () => void;
+	onGenerateTitle?: () => void | Promise<void>;
 	onGenerateTags?: () => void | Promise<void>;
 	profile: ProviderProfile;
 	selectedProfileIds: Set<string>;
@@ -52,6 +53,7 @@ const ActionBar: React.FC<ActionBarProps> = ({
 	autoNameSessions,
 	onToggleAutoName,
 	onManualRename,
+	onGenerateTitle,
 	onGenerateTags,
 	profile,
 	selectedProfileIds,
@@ -91,6 +93,14 @@ const ActionBar: React.FC<ActionBarProps> = ({
 				.setChecked(autoNameSessions)
 				.onClick(() => onToggleAutoName()),
 		);
+		if (onGenerateTitle) {
+			menu.addItem((item) =>
+				item
+					.setTitle("Generate title")
+					.setIcon("sparkles")
+					.onClick(() => void onGenerateTitle()),
+			);
+		}
 		if (onGenerateTags) {
 			menu.addItem((item) =>
 				item

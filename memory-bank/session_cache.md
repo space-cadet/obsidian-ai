@@ -1,6 +1,336 @@
 # Session Cache
 
-*Last Updated: 2026-10-30 18:16:07 IST*
+*Last Updated: 2026-12-18 00:23:00 IST*
+
+## 2026-12-18 — T20/T60e/T48/T15/T17a Streaming export, tool-call streaming, compaction UX, and Android fixes
+
+- Implemented streaming chat export (`md`/`json`/`jsonl`) with per-session unhydrated peeking; verified live on Android (162 MiB, 319 sessions, 3,615 messages).
+- Implemented T60e provisional tool-call streaming across direct providers and OpenResponses, plus `<StreamingBubble>` fix when tool calls precede text; verified live on Android.
+- Added compaction retrieval hint (`session_id` + compacted range), inline compaction divider pill with summary modal, `!debug compaction`, `!` autocomplete popup, temporary `!debug` modal, and PDF base64 replay elision.
+- Added **Generate title** to overflow menu, fixed edit-resubmit race on tab switch, and silenced background auto-title error toasts.
+- User confirmed T17a (Dataview) and T69a (Codex auth) work live. Build + 37 focused tests pass; installed on Android. Uncommitted on `fix/streaming-chat-export`.
+- See `sessions/2026-12-17-streaming-export-t60e-compaction.md`.
+
+## 2026-12-14 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-12-14 08:57:19 IST confirmed 874 in both fresh HTML Downloads display fields and Current version 1.10.1; +2 from the previous confirmed 872 on 2026-12-12. The response was HTTP 200 with `cf-cache-status: DYNAMIC`. T77 remains active.
+- See `sessions/2026-12-14-morning.md`.
+
+## 2026-12-13 — T77 listing check unavailable
+
+- Check unavailable at 2026-12-13 09:03:03 IST: direct host CLI retrieval failed because DNS could not resolve community.obsidian.md. No current Downloads fields or listing version confirmed; delta unavailable. Previous confirmed baseline remains 872 downloads, version 1.10.1 (2026-12-12 09:00:52 IST). T77 remains active.
+- See `sessions/2026-12-13-morning.md`.
+
+## 2026-12-12 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-12-12 09:00:52 IST confirmed 872 in both fresh HTML Downloads display fields and Current version 1.10.1; 0 change from the previous confirmed 872 on 2026-12-11. The response was HTTP 200 with `cf-cache-status: DYNAMIC`. T77 remains active.
+- See `sessions/2026-12-12-morning.md`.
+
+## 2026-12-11 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-12-11 09:01:41 IST confirmed 872 in both fresh HTML Downloads display fields and Current version 1.10.1; +1 from the previous confirmed 871 on 2026-12-10. The response was HTTP 200 with `cf-cache-status: DYNAMIC`. T77 remains active.
+- See `sessions/2026-12-11-morning.md`.
+
+## 2026-12-10 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-12-10 13:41:48 IST confirmed 871 in both fresh HTML Downloads display fields and Current version 1.10.1; +19 from the previous confirmed 852 on 2026-12-06. The response was HTTP 200 with `cf-cache-status: DYNAMIC`. T77 remains active.
+- See `sessions/2026-12-10-morning.md`.
+
+## 2026-12-09 — T77 listing check unavailable
+
+- Check unavailable at 2026-12-09 08:59:18 IST: direct host CLI retrieval failed because DNS could not resolve community.obsidian.md across the initial request and cache-bypassed retries. No current Downloads fields or listing version confirmed; delta unavailable. Previous confirmed baseline remains 852 downloads, version 1.10.1 (2026-12-06 08:59:11 IST). T77 remains active.
+- See `sessions/2026-12-09-morning.md`.
+
+## 2026-12-08 — T77 listing check unavailable
+
+- Direct host CLI retrieval failed because DNS could not resolve community.obsidian.md on both the initial request and cache-bypassed retry. No current Downloads fields or listing version confirmed; delta unavailable. Previous confirmed baseline remains 852 downloads, version 1.10.1 (2026-12-06 08:59:11 IST). T77 remains active.
+- See `sessions/2026-12-08-morning.md`.
+
+## 2026-12-07 — T77 listing check unavailable
+
+- Direct host CLI retrieval failed because DNS could not resolve community.obsidian.md. No current Downloads fields or listing version confirmed; delta unavailable. Previous confirmed baseline remains 852 downloads, version 1.10.1 (2026-12-06 08:59:11 IST). T77 remains active.
+- See `sessions/2026-12-07-morning.md`.
+
+## 2026-12-06 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-12-06 08:59:11 IST confirmed 852 in both fresh HTML Downloads display fields and Current version 1.10.1; +1 from the previous confirmed 851 on 2026-12-05. T77 remains active.
+- See `sessions/2026-12-06-morning.md`.
+
+## 2026-12-05 — T77 listing check unavailable
+
+- Direct host CLI retrieval failed because DNS could not resolve community.obsidian.md. No current Downloads fields or listing version confirmed; delta unavailable. Previous confirmed baseline remains 851 downloads, version 1.10.1 (2026-12-04 08:58:58 IST). T77 remains active.
+- See `sessions/2026-12-05-morning.md`.
+
+## 2026-12-04 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-12-04 08:58:58 IST confirmed 851 in both fresh HTML Downloads display fields and Current version 1.10.1; +2 from the previous confirmed 849 on 2026-12-03. T77 remains active.
+- See `sessions/2026-12-04-morning.md`.
+
+## 2026-12-03 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-12-03 09:45:47 IST confirmed 849 in both fresh HTML Downloads display fields and Current version 1.10.1; +5 from the previous confirmed 844 on 2026-12-01. T77 remains active.
+- See `sessions/2026-12-03-morning.md`.
+
+## 2026-12-01 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-12-01 09:00:50 IST confirmed 844 in both fresh HTML Downloads display fields and Current version 1.10.1; +4 from the previous confirmed 840 on 2026-11-30. T77 remains active.
+- See `sessions/2026-12-01-morning.md`.
+
+## 2026-11-30 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-11-30 09:05:05 IST confirmed 840 in both fresh HTML Downloads display fields and Current version 1.10.1; 0 change from the previous confirmed 840 on 2026-11-29. T77 remains active.
+- See `sessions/2026-11-30-morning.md`.
+
+## 2026-11-29 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-11-29 09:05:21 IST confirmed 840 in both fresh HTML Downloads display fields and Current version 1.10.1; +2 from the previous confirmed 838 on 2026-11-28. T77 remains active.
+- See `sessions/2026-11-29-morning.md`.
+
+## 2026-11-29 — T40 Android settings UI visible
+
+- The user confirms the Shared Account settings section is visible on the
+  Android vault. UI-level install acceptance is recorded; Clerk sign-in and
+  account API access remain unverified until their URL, key, and origins are
+  configured.
+- See `tasks/T40.md` and
+  `sessions/2026-11-28-user-chat-auth-review.md`.
+
+## 2026-11-28 — T40 shared account interface
+
+- Shared online identity and people lookup are agreed as the first cross-app
+  step; Super Chat and Obsidian-AI keep separate chat mechanisms for now.
+- Super Chat's existing reference uses Clerk identities and Neon profiles.
+  Its people search is exact verified email; Clerk/Neon runtime acceptance is
+  still open.
+- Obsidian's Shared Account settings now provide Clerk sign-in/sign-up,
+  profile loading, and verified-email search using bearer requests to the
+  Super Chat API. Live acceptance needs the Clerk key, API URL, and matching
+  Clerk/backend origin configuration. The relay identity and local chat/vault
+  context stay separate.
+- Chat Lab 1.10.1 is installed in the existing enabled plugin folder for the
+  Android `Notes/typora-notes` vault, with matching remote hashes. The device
+  runs Obsidian 1.15.1. The app process was left running in the background at
+  installation; the user later confirmed the settings UI is visible. Live auth
+  remains unconfigured.
+- See `tasks/T40.md`, `tasks/T43.md`,
+  `implementation-details/multi-user-chat-design.md`, and
+  `sessions/2026-11-28-user-chat-auth-review.md`.
+
+## 2026-11-28 — T39c Git tool integration handoff
+
+- Obsidian AI dynamically registers compatible provider capabilities and
+  supports all provider risk classes, including `destructive`. No host source
+  change is currently needed for new `git.*` tools.
+- The sibling obsidian-git checkout has uncommitted provider changes on
+  `codex/main-ts-modularity`; its session reports 45 tests and the production
+  build passing. Calls through Obsidian AI remain unverified.
+- In manual mode, the host asks before non-read tools run; with auto-approve on,
+  they run automatically. Remove restore's model-supplied `confirmed` field;
+  it does not represent user approval.
+- `git.diff_stat` currently counts one contiguous replacement hunk; separated
+  edits can inflate its additions and removals.
+- See `tasks/T39c.md` and `sessions/2026-11-28-git-integration-tools.md`.
+
+## 2026-11-28 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-11-28 08:57:51 IST confirmed 838 in both fresh HTML Downloads display fields and Current version 1.10.1; +2 from the previous confirmed 836 on 2026-11-27. T77 remains active.
+- See `sessions/2026-11-28-morning.md`.
+
+## 2026-11-27 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-11-27 09:03:36 IST confirmed 836 in both fresh HTML Downloads display fields and Current version 1.10.1; +1 from the previous confirmed 835 on 2026-11-26. T77 remains active.
+- See `sessions/2026-11-27-morning.md`.
+
+
+## 2026-11-26 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-11-26 08:59:08 IST confirmed 835 in both fresh HTML Downloads display fields and Current version 1.10.1; 0 change from the previous confirmed 835 on 2026-11-25. T77 remains active.
+- See `sessions/2026-11-26-morning.md`.
+
+## 2026-11-25 — T77 listing count confirmed
+
+- Direct host CLI retrieval of the official listing at 2026-11-25 16:35:37 IST confirmed 835 in both fresh HTML Downloads display fields and Current version 1.10.1; +8 from the last confirmed 827 on 2026-11-22. The user-reported 831 on November 24 remains unconfirmed. T77 remains active.
+- See `sessions/2026-11-25-evening.md`.
+
+## 2026-11-24 — T77 user-reported count
+
+- User reports 831 downloads at 2026-11-24 09:00:00 IST, +4 from last confirmed 827. Listing version is unconfirmed; retain 827 / 1.10.1 as the confirmed baseline. T77 remains active.
+- See `sessions/2026-11-24-morning.md`.
+
+## 2026-11-23 — T77 listing check unavailable
+
+- Check unavailable at 2026-11-23 08:58:42 IST: direct host CLI retrieval failed because DNS could not resolve community.obsidian.md. No current Downloads fields or listing version confirmed; delta unavailable. Previous confirmed baseline remains 827 downloads, version 1.10.1 (2026-11-22 10:32:18 IST). T77 remains active.
+- See `sessions/2026-11-23-morning.md`.
+
+## 2026-11-22 — T77 listing check corrected to 827
+
+- Direct command-line retrieval of the official listing at 2026-11-22 10:32:18 IST confirmed 827 in both HTML download display fields and Current version 1.10.1; +14 from the last confirmed 813 on November 18. This is fresh HTML evidence, not a rendered-browser observation. Corrects the earlier unavailable check; T77 remains active.
+- Check unavailable at 2026-11-22 09:01:33 IST: live browser returned “Browser is not available: iab”; official web retrieval supplied a snapshot crawled four days ago. No current Downloads or listing version visibly confirmed; delta unavailable. Previous confirmed baseline remains 813 downloads, version 1.10.1 (2026-11-18 09:01:47 IST). T77 remains active.
+- See `sessions/2026-11-22-morning.md`.
+
+
+## 2026-11-21 — T77 listing check unavailable
+
+- Check unavailable at 2026-11-21 08:57:42 IST: live browser returned “Browser is not available: iab”; official web retrieval supplied a snapshot crawled three days ago. No current Downloads or listing version visibly confirmed; delta unavailable. Previous confirmed baseline remains 813 downloads, version 1.10.1 (2026-11-18 09:01:47 IST). T77 remains active.
+- See `sessions/2026-11-21-morning.md`.
+
+
+## 2026-11-20 — T77 listing check unavailable
+
+- Check unavailable at 2026-11-20 08:57:05 IST: live browser returned “Browser is not available: iab”; official web retrieval supplied a snapshot crawled two days ago. No current Downloads or listing version visibly confirmed; delta unavailable. Previous confirmed baseline remains 813 downloads, version 1.10.1 (2026-11-18 09:01:47 IST). T77 remains active.
+- See `sessions/2026-11-20-morning.md`.
+
+
+## 2026-11-19 — T77 listing check unavailable
+
+- Check unavailable at 2026-11-19 09:05:20 IST: live browser returned “Browser is not available: iab”; official web retrieval supplied yesterday’s cached listing. No current Downloads or listing version visibly confirmed; delta unavailable. Previous confirmed baseline remains 813 downloads, version 1.10.1 (2026-11-18 09:01:47 IST). T77 remains active.
+- See `sessions/2026-11-19-morning.md`.
+
+## 2026-11-18 — T77 listing check confirmed
+
+- Visibly confirmed 813 downloads and version 1.10.1 on the live official listing at 2026-11-18 09:01:47 IST, up 2 from the previous confirmed 811 on November 17. Both browser download displays agreed; web retrieval agreed. T77 remains active.
+- See `sessions/2026-11-18-morning.md`.
+
+## 2026-11-17 — T77 listing check confirmed
+
+- Confirmed 811 downloads and version 1.10.1 on the official listing at 2026-11-17 09:03:06 IST, up 2 from 809 on November 16. Both download displays agreed. T77 remains active.
+- See `sessions/2026-11-17-morning.md`.
+
+## 2026-11-16 — T77 listing check confirmed
+
+- Confirmed 809 downloads and version 1.10.1 on the official listing at 2026-11-16 09:19:18 IST, up 7 from 802 on November 14. Both download displays agreed. T77 remains active.
+- See `sessions/2026-11-16-morning.md`.
+
+## 2026-11-14 — T77 listing check confirmed
+
+- Confirmed 802 downloads and version 1.10.1 on the official listing at 2026-11-14 08:57:23 IST, up 2 from 800 on November 13. Both download displays agreed. T77 remains active.
+- See `sessions/2026-11-14-morning.md`.
+
+## 2026-11-13 — T77 listing check confirmed
+
+- Confirmed 800 downloads and version 1.10.1 on the official listing at 2026-11-13 08:59:07 IST, up 2 from 798 on November 12. Both download displays agreed. T77 remains active.
+- See `sessions/2026-11-13-morning.md`.
+
+## 2026-11-12 — T77 listing check confirmed
+
+- Confirmed 798 downloads and version 1.10.1 on the live official listing at 2026-11-12 09:04:38 IST, up 6 from 792 on November 11. Both live displays agreed. T77 remains active.
+- See `sessions/2026-11-12-morning.md`.
+
+## 2026-11-11 — T77 listing check confirmed
+
+- Confirmed 792 downloads and version 1.10.1 on the live official listing at 2026-11-11 09:06:08 IST, up 3 from 789 on November 10. Both live displays agreed. T77 remains active.
+- See `sessions/2026-11-11-morning.md`.
+
+## 2026-11-10 — T77 listing check confirmed
+
+- Confirmed 789 downloads and version 1.10.1 on the live official listing at 09:04:46 IST, up 13 from 776 on November 7. Both live displays agreed. T77 remains active.
+- See `sessions/2026-11-10-morning.md`.
+
+
+## 2026-11-09 — T77 listing check ambiguous
+
+- Check ambiguous: the live official listing displayed Downloads 788 and Current version 1.10.1; the official page snapshot crawled two days earlier displayed 776 and version 1.10.1. No confirmed count or delta recorded for this check. The last confirmed baseline remains 776, version 1.10.1 (2026-11-07). T77 remains active.
+- See `sessions/2026-11-09-morning.md`.
+
+
+## 2026-11-08 — T77 listing check unavailable
+
+- Check unavailable: live browser returned “Browser is not available: iab”; official web retrieval is cached from yesterday (776 downloads). No current Downloads or listing version visibly confirmed; delta unavailable. Last confirmed baseline remains 776, version 1.10.1 (2026-11-07). T77 remains active.
+- See `sessions/2026-11-08-morning.md`.
+
+
+## 2026-11-07 — T77 daily listing check confirmed
+
+- Visibly confirmed 776 downloads and version 1.10.1 on the official listing; both live browser displays and web retrieval agree. Change +4 from the last confirmed 772 (2026-11-05). T77 remains active.
+- See `sessions/2026-11-07-morning.md`.
+
+
+## 2026-11-06 — T77 listing check ambiguous
+
+- Check ambiguous: live official browser displays 775 downloads in both places and version 1.10.1, while web retrieval (crawled three days ago) shows 701. Per conflicting-snapshot rule, no confirmed count or delta recorded; prior confirmed baseline remains 772. T77 remains active.
+- See `sessions/2026-11-06-morning.md`.
+
+
+## 2026-11-05 — T77 daily listing check confirmed
+
+- Official live listing: 772 downloads, version 1.10.1 at 2026-11-05 08:58:50 IST; +10 from prior user-confirmed 762. Both displays agreed; T77 stays active.
+- See `sessions/2026-11-05-morning.md`; prior discrepancy notes preserved.
+
+## 2026-11-04 — T77 listing check unavailable
+
+- Check unavailable/ambiguous: live browser returned “Browser is not available: iab”. Official web retrieval returned a snapshot crawled yesterday showing 701 downloads, conflicting with the prior user-visible 762. No current count or version visibly confirmed; Downloads, version, and delta remain unavailable. Prior entries preserved; T77 remains active.
+- See `sessions/2026-11-04-morning.md`.
+
+## 2026-11-03 — T77 daily listing check confirmed
+
+- User sees 762 downloads; latest retrieved official snapshot shows 701, version 1.10.1. Record the discrepancy; reported value is +61 from last logged 701. T77 stays active.
+- See `sessions/2026-11-03-morning.md`; November 2 user-reported 665 remains unconfirmed. Unrelated changes preserved.
+
+
+## 2026-11-02 — T77 daily listing check unavailable
+
+- Check unavailable: live browser returned “Browser is not available: iab”; web retrieval supplied only a three-day-old cached snapshot. No current Downloads or listing version visibly confirmed; difference unavailable. Previous confirmed count remains 602 (version 1.10.1, 2026-11-01 08:57:25 IST). T77 remains active.
+- See `sessions/2026-11-02-morning.md`. Existing unrelated changes preserved; no source edits, commit, push, or schedule change.
+
+
+## 2026-11-01 — T77 daily community download tracking
+
+- Official listing visibly confirmed 602 downloads and version 1.10.1 at
+  2026-11-01 08:57:25 IST; +35 from the prior confirmed 567. Both download
+  displays agreed; no conflicting snapshot observed. T77 remains active.
+- See `tasks/T77.md` and `sessions/2026-11-01-morning.md`.
+- Documentation only; existing unrelated changes preserved. No source edits,
+  commit, push, or schedule change.
+
+
+## 2026-10-31 — T8 v1.10.1 security patch release
+
+- Published 1.10.1 from commit `bcd67ef` with annotated tag `1.10.1`.
+  The stable GitHub release contains all four plugin assets.
+- Production audit is clean after updating Zod to 4.6.7 and Ajv's
+  `fast-uri` to 3.1.9. All 710 tests pass; production build/typecheck,
+  formatting, metadata alignment, and whitespace checks pass.
+- Release run `41169494941` and Format Check `41169494784` succeeded.
+  Detached release-commit output matches public asset digests. Live Obsidian
+  smoke checks were not run. See `tasks/T8.md` and
+  `sessions/2026-10-31-v1.10.1-security-patch.md`.
+- README commit `7b7e735` prominently adds Session Tags in Feature Highlights
+  and updates the Session History section.
+- User confirms the listing is updated; no independent listing inspection was
+  performed in this turn.
+
+## 2026-10-31 — T8 v1.10.0 release
+
+- Published minor version 1.10.0 in package/Obsidian metadata and release notes.
+  Commit `dff32e6` and annotated tag `1.10.0` are on `origin/main`.
+- Production build/typecheck, 710 tests, matching consecutive asset hashes,
+  targeted formatting, static policy scan, and diff checks pass. Frozen install
+  initially hit registry DNS; dependencies came from the existing merged
+  feature worktree. GitHub Actions run `41168741200` completed successfully.
+- GitHub release is stable, with `main.js`, `manifest.json`, `styles.css`, and
+  `release-sha256sums.txt`; public asset hashes were verified. An audit had
+  not been run on 1.10.0's dependency set at publication; its findings and
+  corrective release are recorded under 1.10.1. Live Obsidian smoke checks
+  remain unrun. See `tasks/T8.md` and `sessions/2026-10-31-v1.10.0-release.md`.
+
+## 2026-10-31 — T77 daily community download tracking
+
+- Official listing visibly confirmed 567 downloads and version 1.9.1 at
+  2026-10-31 09:02:42 IST; +69 from the prior confirmed 498. Both download
+  displays agreed; no conflicting snapshot observed. T77 remains active.
+- See `tasks/T77.md` and `sessions/2026-10-31-morning.md`.
+- Documentation only; unrelated `.codex-attachments/` preserved. No source
+  edits, commit, push, or schedule change.
+
+## 2026-10-31 — T78 PR #14 merged
+
+- PR #14 was merged into `main` as `661cb7890ea1cced801c8ee5df76434b6388a40a`;
+  local `main` matches `origin/main`. All four Codex review threads were
+  addressed. Focused tests: 37/37; full suite: 710/710; production build,
+  targeted Prettier, and `git diff --check` pass.
+- T78 remains active for live History filtering/editing, Settings provider
+  selection, and real-session normalization in Obsidian. See `tasks/T78.md`
+  and `sessions/2026-10-31-t78-pr-merge.md`.
 
 ## 2026-10-30 — T78 follow-up review corrections
 
@@ -17,6 +347,7 @@
 - Commit `f23c53f` is pushed; fresh Codex review requested, response pending.
 - Diff whitespace check passes; tests and production build were not run for
   this follow-up. See T78, the implementation reference, and the session note.
+- This pending-review snapshot was superseded by the 2026-10-31 PR #14 merge.
 
 ## 2026-10-30 — T78 sync and archive integration
 

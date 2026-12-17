@@ -1,7 +1,7 @@
 # Memory Bank - Obsidian AI
 
 *Created: 2026-08-07 23:23:17 IST*
-*Last Updated: 2026-10-30 17:27:24 IST*
+*Last Updated: 2026-12-18 00:23:00 IST*
 
 ## Overview
 
@@ -12,22 +12,17 @@ This is the Memory Bank for the Sage (灵剑) OpenClaw workspace.
 | ID | Title | Status | Priority | Started | Dependencies | Details |
 |----|-------|--------|----------|---------|--------------|---------|
 | META-1 | Memory Bank Setup and Maintenance | 🔄 | HIGH | 2026-05-02 | — | [Details](tasks/META-1.md) |
-| T11 | Debug Logging & Diagnostics | ✅ | MEDIUM | 2026-05-08 | T9 | [Details](tasks/T11.md) |
 | T11a | Chat Lab Data Health Check and Recovery | 🔄 | HIGH | 2026-10-19 | T11, T24 | [Details](tasks/T11a.md) |
 | T12 | Chat Onboarding, Tips & Empty States | ⏸️ | MEDIUM | 2026-05-02 | T1, T9 | [Details](tasks/T12.md) |
 | T24b | Idempotent Transcript Writes and Index Reconciliation | 🔄 | HIGH | 2026-10-19 | T24 | [Details](tasks/T24b.md) |
-| T24c | Shared Session State and Operation Coordination | ✅ | HIGH | 2026-10-19 | T24 | [Details](tasks/T24c.md) |
 | T14 | Remote Agent Connectivity (OpenResponses and OpenClaw Gateway) | 🔄 | HIGH | 2026-05-07 | T1, T13, T5, T9 | [Details](tasks/T14.md) |
 | T15 | Tabbed Chat Interface with Multi-Profile | 🔄 | HIGH | 2026-05-15 | T13, T14, T9 | [Details](tasks/T15.md) |
 | T16 | Group Chat (Multi-Agent Conversation) | 🔄 | HIGH | 2026-05-16 | T15 | [Details](tasks/T16.md) |
 | T16a | Bounded Group Context and Shared Tool Facts | 🔄 | HIGH | 2026-08-31 | T16, T46, T48b, T48c | [Details](tasks/T16a.md) |
 | T16b | Addressable Agent Participants and Unified `@` Resolution | 🔄 | HIGH | 2026-08-31 | T16, T43 | [Details](tasks/T16b.md) |
 | T17 | Advanced Vault Tools — Backlinks, YAML, Bulk Ops, Templating, Maintenance | ⏸️ | HIGH | 2026-05-15 | T13, T14, T60a, T60c | [Details](tasks/T17.md) |
-| T17a | Optional Dataview DQL Query Tool | 🔄 | MEDIUM | 2026-09-27 | T17, T13, T14, T60a, T60c | [Details](tasks/T17a.md) |
-| T38 | Tool Approval Policy Framework | ❌ | — | 2026-08-05 | — | [Details](tasks/T38.md) |
-| T39 | Git Integration Provider (obsidian-git → obsidian-ai) | ✅ | HIGH | 2026-08-05 | 2026-09-18 | T39a, T39b | [Details](tasks/T39.md) |
-| T39a | Provider API Host, Lifecycle, and Tool-Policy Boundary | ✅ | HIGH | 2026-08-05 | 2026-09-18 | T39, T13, T38 | [Details](tasks/T39a.md) |
-| T39b | Git Write Tools from Chat | ✅ | HIGH | 2026-08-05 | 2026-09-18 | T39 | [Details](tasks/T39b.md) |
+| T17a | Optional Dataview DQL Query Tool | ✅ | MEDIUM | 2026-09-27 | T17, T13, T14, T60a, T60c | [Details](tasks/T17a.md) |
+| T39c | Expanded Git Diff and Recovery Tools | 🔄 | HIGH | 2026-11-28 | T39, T39b | [Details](tasks/T39c.md) |
 | T40 | Multi-User Chat with LaTeX Support | 🔄 | HIGH | 2026-08-08 | T16 | [Details](tasks/T40.md) |
 | T42 | Remote Chat Storage & Sync | 🔄 | HIGH | 2026-08-10 | T40 | [Details](tasks/T42.md) |
 | T42a | Sync Index — Skip Unchanged Sessions | 🔄 | HIGH | 2026-08-19 | T42 | [Details](tasks/T42a.md) |
@@ -46,23 +41,19 @@ This is the Memory Bank for the Sage (灵剑) OpenClaw workspace.
 | T48c | Rolling Conversation Summary and Compaction | 🔄 | HIGH | 2026-08-23 | T48a, T48b | [Details](tasks/T48c.md) |
 | T48d | Context-Aware Usage Display and Provider Reconciliation | 🔄 | HIGH | 2026-08-23 | T6a, T48a | [Details](tasks/T48d.md) |
 | T60 | Tool Capability Registry and Execution-Pipeline Hardening | 🔄 | HIGH | 2026-08-25 | T13, T13a | [Details](tasks/T60.md) |
-| T60e | Provider-Adaptive Streaming and Tool-Call Progress UI | ⏸️ | HIGH | 2026-08-25 | T60b, T15, T25 | [Details](tasks/T60e.md) |
+| T60e | Provider-Adaptive Streaming and Tool-Call Progress UI | 🔄 | HIGH | 2026-08-25 | T60b, T15, T25 | [Details](tasks/T60e.md) |
 | T62a | T62 Elision Regression — Agent Workflow Breakage | 🔄 | HIGH | 2026-08-26 | T62 | [Details](tasks/T62a.md) |
 | T63 | Context Item Caching | 🔄 | MEDIUM | 2026-08-26 | — | [Details](tasks/T63.md) |
 | T64 | Context Optimization Benchmark Harness | 🔄 | HIGH | 2026-08-26 | T48a | [Details](tasks/T64.md) |
 | T65 | Three-Tier Memory System with Auto-Curation | 🔄 | HIGH | 2026-08-29 | T26, T61 | [Details](tasks/T65.md) |
 | T66 | Stylesheet Architecture and CSS Cleanup | 🔄 | MEDIUM | 2026-08-30 | T8a, T34, T41, T58d | [Details](tasks/T66.md) |
 | T67 | Storage Lifecycle Decomposition | 🔄 | HIGH | 2026-08-30 | T46, T57, T58d, T65 | [Details](tasks/T67.md) |
-| T69 | External Service Authentication and Provider Adapters | 🔄 | HIGH | 2026-08-31 | T9, T14, T15, T38, T60, T60e | [Details](tasks/T69.md) |
-| T69a | Codex / ChatGPT Subscription Authentication | 🔄 | HIGH | 2026-08-31 | T69, T9, T14, T38, T60, T60e | [Details](tasks/T69a.md) |
-| T69b | Claude Code Authentication | 🔄 | HIGH | 2026-08-31 | T69, T9, T14, T38, T60, T60e | [Details](tasks/T69b.md) |
+| T69 | External Service Authentication and Provider Adapters | 🔄 | HIGH | 2026-08-31 | T9, T14, T15, T60, T60e | [Details](tasks/T69.md) |
+| T69a | Codex / ChatGPT Subscription Authentication | 🔄 | HIGH | 2026-08-31 | T69, T9, T14, T60, T60e | [Details](tasks/T69a.md) |
+| T69b | Claude Code Authentication | 🔄 | HIGH | 2026-08-31 | T69, T9, T14, T60, T60e | [Details](tasks/T69b.md) |
 | T64a | Pareto Frontier Sweep | 🔄 | HIGH | 2026-08-27 | T64, T64c | [Details](tasks/T64a.md) |
 | T64c | Fidelity-Weighted Scoring | 🔄 | MEDIUM | 2026-08-27 | T64, T64b | [Details](tasks/T64c.md) |
-| T64d | Live Estimator Validation | ✅ | MEDIUM | 2026-08-27 | 2026-08-29 | T64, T6a | [Details](tasks/T64d.md) |
-| T70 | Active Chat Model Identity and Switcher Consistency | ✅ | HIGH | 2026-09-02 | 2026-09-02 | T9, T15; builds on T35, T36 | [Details](tasks/T70.md) |
-| T71 | Chat View Scroll Performance and Streaming Follow | ✅ | HIGH | 2026-09-19 | 2026-09-19 | T24, T15 | [Details](tasks/T71.md) |
 | T73 | Chat Component Capability Map and Feature Coverage | 🔄 | HIGH | 2026-10-01 | — | — | [Details](tasks/T73.md) |
-| T73a | Repository-Neutral Chat Model and UI Mockups | ✅ | HIGH | 2026-10-01 | T73 | [Details](tasks/T73a.md) |
 | T24a | Global Search Scope over Index-Only Sessions | ⏸️ | MEDIUM | 2026-09-19 | T24 | [Details](tasks/T24a.md) |
 | T18a | Bounded Web Page Retrieval Tool | ⏸️ | MEDIUM | 2026-08-25 | T18, T60a, T60c | [Details](tasks/T18a.md) |
 | T50 | OpenAI Responses API / Threads Support | 🔄 | MEDIUM | — | T14 | [Details](tasks/T50.md) |
@@ -98,7 +89,7 @@ This is the Memory Bank for the Sage (灵剑) OpenClaw workspace.
 | T13a | Tool Call Context Persistence Bug Fix | ✅ | HIGH | 2026-08-16 | 2026-08-16 | T13 | [Details](tasks/T13a.md) |
 | T45 | PDF Text Extraction Tool | ✅ | HIGH | 2026-08-16 | 2026-08-16 | T13, T19 | [Details](tasks/T45.md) |
 | T6a | Token Counter Accuracy Fix | ✅ | HIGH | 2026-08-19 | 2026-08-19 | T6 | [Details](tasks/T6a.md) |
-| T8 | Open Source Release with Branding | ✅ | HIGH | 2026-05-02 | 2026-10-17 | T7, T8a | [Details](tasks/T8.md) |
+| T8 | Open Source Release with Branding | ✅ | HIGH | 2026-05-02 | 2026-10-31 | T7, T8a | [Details](tasks/T8.md) |
 | T8a | Community Directory Review Remediation | ✅ | HIGH | 2026-08-15 | 2026-08-28 | T8, T7 | [Details](tasks/T8a.md) |
 | T8b | 1.5.0 Community Scan Follow-up | ✅ | HIGH | 2026-09-09 | 2026-09-24 | T8, T8a | [Details](tasks/T8b.md) |
 | T13b | Tool Call Result Display Consistency | ✅ | MEDIUM | 2026-08-28 | 2026-08-28 | T13 | [Details](tasks/T13b.md) |
@@ -123,6 +114,21 @@ This is the Memory Bank for the Sage (灵剑) OpenClaw workspace.
 | T64b | Preserve Mode Content Retention | ✅ | HIGH | 2026-08-27 | 2026-08-29 | T64 | [Details](tasks/T64b.md) |
 | T75 | Editable Agent Prompt and Legacy Editor Removal | ✅ | HIGH | 2026-10-21 | 2026-10-21 | T43, T61, T5 | [Details](tasks/T75.md) |
 | T75a | Latest Effective System Prompt Preview | ✅ | HIGH | 2026-10-21 | 2026-10-21 | T75 | [Details](tasks/T75a.md) |
+| T11 | Debug Logging & Diagnostics | ✅ | MEDIUM | 2026-05-08 | 2026-09-19 | T9 | [Details](tasks/T11.md) |
+| T24c | Shared Session State and Operation Coordination | ✅ | HIGH | 2026-10-19 | 2026-10-22 | T24 | [Details](tasks/T24c.md) |
+| T39 | Git Integration Provider (obsidian-git → obsidian-ai) | ✅ | HIGH | 2026-08-05 | 2026-09-18 | T39a, T39b | [Details](tasks/T39.md) |
+| T39a | Provider API Host, Lifecycle, and Tool-Policy Boundary | ✅ | HIGH | 2026-08-05 | 2026-09-18 | T39, T13 | [Details](tasks/T39a.md) |
+| T39b | Git Write Tools from Chat | ✅ | HIGH | 2026-08-05 | 2026-09-18 | T39 | [Details](tasks/T39b.md) |
+| T64d | Live Estimator Validation | ✅ | MEDIUM | 2026-08-27 | 2026-08-29 | T64, T6a | [Details](tasks/T64d.md) |
+| T70 | Active Chat Model Identity and Switcher Consistency | ✅ | HIGH | 2026-09-02 | 2026-09-02 | T9, T15; builds on T35, T36 | [Details](tasks/T70.md) |
+| T71 | Chat View Scroll Performance and Streaming Follow | ✅ | HIGH | 2026-09-19 | 2026-09-19 | T24, T15 | [Details](tasks/T71.md) |
+| T73a | Repository-Neutral Chat Model and UI Mockups | ✅ | HIGH | 2026-10-01 | 2026-10-01 | T73 | [Details](tasks/T73a.md) |
+
+## Cancelled Tasks
+
+| ID | Title | Status | Priority | Started | Closed | Dependencies | Details |
+|----|-------|--------|----------|---------|--------|--------------|---------|
+| T38 | Tool Approval Policy Framework | ❌ | — | 2026-08-05 | 2026-09-18 | — | [Details](tasks/T38.md) |
 
 ## Disabled / Removed Tasks
 
@@ -303,7 +309,6 @@ T69: External Service Authentication and Provider Adapters
   └── T9
   └── T14
   └── T15
-  └── T38
   └── T60
   └── T60e
   └── T69a
@@ -312,16 +317,21 @@ T69a: Codex / ChatGPT Subscription Authentication
   └── T69
   └── T9
   └── T14
-  └── T38
   └── T60
   └── T60e
 T69b: Claude Code Authentication
   └── T69
   └── T9
   └── T14
-  └── T38
   └── T60
   └── T60e
+
+T39: Git Integration Provider (obsidian-git → obsidian-ai)
+  └── T39a
+  └── T39b
+  └── T39c
+T39c: Expanded Git Diff and Recovery Tools
+  └── Parent: T39
 
 T70: Active Chat Model Identity and Switcher Consistency
   └── T9
@@ -336,13 +346,13 @@ T75a: Latest Effective System Prompt Preview
   └── Parent: T75
 
 T77: Daily Chat Lab AI Download Tracking
-  └── —
+  └── 2026-12-14 confirmed 874 / 1.10.1 (+2); direct fresh HTML; T77 remains active
 
 ## Status Summary
 
-- **Active**: 41
-- **Completed**: 58
-- **Paused**: 4
+- **Active**: 43
+- **Completed**: 59
+- **Paused**: 5
 - **Cancelled**: 1
 - **Disabled**: 1
-- **Total**: 105
+- **Total**: 109

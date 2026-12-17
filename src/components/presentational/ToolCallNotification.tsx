@@ -65,6 +65,7 @@ function ToolCallSummary({
 	};
 
 	const getDetailText = () => {
+		if (toolCall.isProvisional && !result) return "Preparing…";
 		if (result?.providerName) return result.providerName;
 		if (toolName === "search_notes") {
 			const query = (args as any).query ?? "";

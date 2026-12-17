@@ -65,6 +65,11 @@ export function handleDebugCommand(
 				handled: true,
 				response: formatContextDebug(session),
 			};
+		case "debug compaction":
+			return {
+				handled: true,
+				response: formatCompactionDebug(session, settings),
+			};
 		case "debug compact":
 			return {
 				handled: true,
@@ -76,6 +81,67 @@ export function handleDebugCommand(
 				response: `Unknown debug command: "${command}". Type \`!debug help\` for available commands.`,
 			};
 	}
+}
+
+function formatCompactionDebug(
+	session: ChatSession | undefined,
+	settings: {
+		preserveRecentMessages?: number;
+	},
+): string {
+	if (!session || session.messages.length === 0) {
+		return "**Compaction Debug**\n\nNo messages in current session.";
+	}
+
+	const modelMessages = session.messages.filter((m) => !m.isDebug);
+	const estimatedHistoryTokens = estimateTokens(
+		modelMessages.map((m) => m.content).join("\n"),
+	);
+	const preserveRecentMessages = Math.max(
+		1,
+		settings.preserveRecentMessages ?? 4,
+	);
+	const parsed = session.compactionMetadata
+		? parseCompactionMetadata(session.compactionMetadata)
+		: null;
+	const active =
+		parsed && compactionMetadataMatchesTranscript(parsed, modelMessages)
+			? parsed
+			: null;
+
+	const lines = [
+		"**Compaction Status**",
+		"",
+		`- **Applied:** ${active ? "Yes" : session.compactionMetadata ? "No (saved metadata is stale or invalid)" : "No"}`,
+		`- **Messages in session:** ${modelMessages.length} (newest ${Math.min(preserveRecentMessages, modelMessages.length)} kept verbatim)`,
+		`- **Estimated text tokens:** ~${estimatedHistoryTokens.toLocaleString()}`,
+	];
+
+	if (active) {
+		lines.push(
+			`- **Compacted messages:** ${active.sourceMessageIds.length} (indices 0–${active.sourceMessageIds.length - 1})`,
+		);
+		if (active.model) lines.push(`- **Model:** ${active.model}`);
+		if (active.createdAt) {
+			lines.push(
+				`- **Compacted at:** ${new Date(active.createdAt).toLocaleString()}`,
+			);
+		}
+		lines.push(
+			"",
+			formatCompactionSummary(active.summary, {
+				sessionId: session.id,
+				compactedMessageCount: active.sourceMessageIds.length,
+			}),
+		);
+	} else {
+		lines.push(
+			"",
+			"Run `!debug compact` to trigger compaction manually for this session.",
+		);
+	}
+
+	return lines.join("\n");
 }
 
 function formatHistoryDebug(
