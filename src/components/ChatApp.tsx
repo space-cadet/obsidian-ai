@@ -50,7 +50,6 @@ import { useChatUI } from "../hooks/useChatUI";
 import { useMessageActions } from "../hooks/useMessageActions";
 import { useSessionActions } from "../hooks/useSessionActions";
 import { useSettingsActions } from "../hooks/useSettingsActions";
-import { useExportActions } from "../hooks/useExportActions";
 import { useSearch } from "../hooks/useSearch";
 import { useContextItems } from "../hooks/useContextItems";
 import { useChatRuntimeState } from "../hooks/useChatRuntimeState";
@@ -61,7 +60,6 @@ import ContextBar from "./presentational/ContextBar";
 import ChatInput from "./ChatInput";
 import SessionPickerModal from "./presentational/SessionPickerModal";
 import ContextPickerModal from "./ContextPickerModal";
-import ExportModal from "./presentational/ExportModal";
 import PendingToolCard from "./presentational/PendingToolCard";
 import ObsidianIcon from "./ObsidianIcon";
 import ChatToolbar from "./ChatToolbar";
@@ -79,8 +77,13 @@ import { resolveSessionProfile as resolveProfileForSession } from "../lib/sessio
 import { rememberRecentModel } from "../lib/recentModels";
 import { generateSessionTags, normalizeSessionTags } from "../lib/sessionTags";
 import { stripThinkingTags } from "./MessageBubble";
-import { serializeChatExport, generateFilename } from "../utils/exportChat";
-import type { ExportFormat } from "./presentational/ExportModal";
+import {
+	serializeChatExport,
+	onChatHistoryRequest,
+	type ExportFormat,
+	type ExportScope,
+} from "../chatArchive";
+import { exportChats, pickAndImportChats } from "../chatArchive/actions";
 import { WebSocketSyncAdapter } from "../sync/WebSocketSyncAdapter";
 import type { SyncAdapter } from "../sync/SyncAdapter";
 
@@ -674,7 +677,6 @@ const ChatApp: React.FC<ChatAppProps> = ({
 	});
 
 	// ─── Export Actions ───
-	const { handleExportChat } = useExportActions(ui.setShowExportModal);
 
 	// ─── Search ───
 	const {
@@ -701,6 +703,7 @@ const ChatApp: React.FC<ChatAppProps> = ({
 	} = useContextItems(
 		plugin,
 		sessionsRef,
+		activeSessionId,
 		activeSessionIdRef,
 		updateSessionMetadata,
 		setWasTruncated,
@@ -1096,79 +1099,48 @@ const ChatApp: React.FC<ChatAppProps> = ({
 		}
 	}, [messages, ui.selectedMessageIds, ui.clearMessageSelection]);
 
-	const handleSessionCopy = useCallback(
-		async (session: ChatSession, format: ExportFormat) => {
-			// Index-only sessions hold no messages in memory yet — read the
-			// file via a pure peek (hydration state untouched) first.
-			let resolved = session;
-			if (!session.hydrated && session.messageCount != null) {
-				const messages =
-					(await plugin.peekSessionMessages?.(session.id)) ?? [];
-				if (messages.length > 0) resolved = { ...session, messages };
-			}
-			const content = serializeChatExport({
-				kind: "sessions",
-				sessions: [resolved],
-				scope: "single",
+	// Every Chat History copy/export (one row or a selection) goes through
+	// the shared chat-archive action: loads unopened chats, reports failures,
+	// saves to the export folder.
+	const handleCopySessions = useCallback(
+		(sessions: ChatSession[], format: ExportFormat) => {
+			void exportChats(plugin, {
+				sessions,
 				format,
-				options: {
-					debugMode: plugin.settings.debugMode,
-					debugTelemetry: plugin.settings.debugTelemetry,
-				},
+				destination: "clipboard",
 			});
-			try {
-				await navigator.clipboard.writeText(content);
-				new Notice(`Copied ${format.toUpperCase()} chat`);
-			} catch (error) {
-				new Notice(`Copy failed: ${(error as Error).message}`);
-			}
 		},
-		[plugin.settings.debugMode, plugin.settings.debugTelemetry],
+		[plugin],
 	);
 
-	const handleSessionExport = useCallback(
-		async (session: ChatSession, format: ExportFormat) => {
-			// Same pure peek as handleSessionCopy before serializing.
-			let resolved = session;
-			if (!session.hydrated && session.messageCount != null) {
-				const messages =
-					(await plugin.peekSessionMessages?.(session.id)) ?? [];
-				if (messages.length > 0) resolved = { ...session, messages };
-			}
-			const content = serializeChatExport({
-				kind: "sessions",
-				sessions: [resolved],
-				scope: "single",
+	const handleExportSessions = useCallback(
+		(
+			sessions: ChatSession[],
+			format: ExportFormat,
+			scope?: ExportScope,
+		) => {
+			void exportChats(plugin, {
+				sessions,
 				format,
-				options: {
-					debugMode: plugin.settings.debugMode,
-					debugTelemetry: plugin.settings.debugTelemetry,
-				},
+				destination: "vault",
+				scope,
 			});
-			try {
-				const filename = generateFilename(
-					"single",
-					format,
-					session.title,
-				);
-				await plugin.app.vault.create(filename, content);
-				new Notice(`Exported ${filename}`);
-			} catch (error: any) {
-				try {
-					const filename = generateFilename(
-						"single",
-						format,
-						session.title,
-						true,
-					);
-					await plugin.app.vault.create(filename, content);
-					new Notice(`Exported ${filename}`);
-				} catch (retryError: any) {
-					new Notice(`Export failed: ${retryError.message}`);
-				}
-			}
 		},
-		[plugin.app, plugin.settings.debugMode, plugin.settings.debugTelemetry],
+		[plugin],
+	);
+
+	const handleImportChats = useCallback(() => {
+		void pickAndImportChats(plugin);
+	}, [plugin]);
+
+	// Commands ("Export chats…") open Chat History from outside React.
+	useEffect(
+		() =>
+			onChatHistoryRequest((request) => {
+				if (request.select) ui.openHistoryForExport();
+				else ui.setShowSessionPicker(true);
+			}),
+		[ui.openHistoryForExport, ui.setShowSessionPicker],
 	);
 
 	const renderMarkdown = useCallback(
@@ -1214,7 +1186,8 @@ const ChatApp: React.FC<ChatAppProps> = ({
 					participantCount={ui.selectedProfileIds.size}
 					onNewChat={handleNewChat}
 					onLoadChat={() => ui.setShowSessionPicker(true)}
-					onExportChat={handleExportChat}
+					onExportChat={ui.openHistoryForExport}
+					onImportChats={handleImportChats}
 					onOpenSync={() => {
 						void plugin.triggerSync?.(false, { useModal: true });
 					}}
@@ -1379,7 +1352,7 @@ const ChatApp: React.FC<ChatAppProps> = ({
 				savedSessions={savedSessions}
 				activeSessionId={activeSessionId || null}
 				showSessionPicker={ui.showSessionPicker}
-				showExportModal={ui.showExportModal}
+				historySelectMode={ui.historySelectMode}
 				showContextPicker={ui.showContextPicker}
 				onLoadSession={handleLoadSession}
 				onDeleteSession={handleDeleteSession}
@@ -1390,12 +1363,12 @@ const ChatApp: React.FC<ChatAppProps> = ({
 						updatedAt: Date.now(),
 					})
 				}
-				onCloseSessionPicker={() => ui.setShowSessionPicker(false)}
-				onCloseExportModal={() => ui.setShowExportModal(false)}
+				onCloseSessionPicker={ui.closeSessionPicker}
 				onCloseContextPicker={() => ui.setShowContextPicker(false)}
 				onAddContextItems={handleAddContextItems}
-				onCopySession={handleSessionCopy}
-				onExportSession={handleSessionExport}
+				onCopySessions={handleCopySessions}
+				onExportSessions={handleExportSessions}
+				onImportChats={handleImportChats}
 			/>
 		</div>
 	);

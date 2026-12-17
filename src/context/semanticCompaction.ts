@@ -313,21 +313,33 @@ function textOf(
 	const attachmentNotes = (message.attachments ?? []).map(
 		(att) => `[attachment: ${att.name} (${att.type})]`,
 	);
-	const resolvedMediaTokens = (message.resolvedParts ?? []).reduce(
-		(sum, part) => {
-			if (part.type === "image") return sum + 1000;
-			if (part.type === "file") {
-				return sum + Math.min(8000, Math.ceil(part.data.length / 16));
-			}
-			return sum;
-		},
-		0,
-	);
-	const mediaPad =
-		resolvedMediaTokens > 0 ? ` [${resolvedMediaTokens} media tokens]` : "";
 	return [message.content, ...attachmentNotes, ...tools]
 		.filter(Boolean)
-		.join("\n") + mediaPad;
+		.join("\n");
+}
+
+function estimateMessageMediaTokens(message: ChatMessage): number {
+	return (message.resolvedParts ?? []).reduce((sum, part) => {
+		if (part.type === "image") return sum + 1000;
+		if (part.type === "file") {
+			return sum + Math.min(8000, Math.ceil(part.data.length / 16));
+		}
+		return sum;
+	}, 0);
+}
+
+/** Estimate compaction-relevant tokens across messages, including media weight. */
+export function estimateMessagesCompactionTokens(
+	messages: ChatMessage[],
+): number {
+	const textTokens = estimateTokens(
+		messages.map((message) => textOf(message)).join("\n"),
+	);
+	const mediaTokens = messages.reduce(
+		(sum, message) => sum + estimateMessageMediaTokens(message),
+		0,
+	);
+	return textTokens + mediaTokens;
 }
 
 const compactionInstruction =
@@ -370,7 +382,7 @@ export function formatCompactionSummary(
 		provenance?.sessionId &&
 		provenance.compactedMessageCount &&
 		provenance.compactedMessageCount > 0
-			? `Exact older turns (messages 0-${provenance.compactedMessageCount - 1}) remain in the local transcript. To verify exact wording, equations, paths, or earlier tool outputs, call read_chat_session with session_id="${provenance.sessionId}" (start_message=0) or read_tool_result.`
+			? `Exact older turns (messages 0-${provenance.compactedMessageCount - 1}) remain in the local transcript. To verify exact wording, equations, paths, or earlier tool outputs, call read_chat_session with session_id="${provenance.sessionId}" (start_message_index=0) or read_tool_result.`
 			: null;
 	return [
 		"[Derived summary of earlier conversation - verify important details against the full transcript]",
@@ -388,9 +400,7 @@ export function planSemanticCompaction(
 	options: SemanticCompactionOptions & CompactionPromptOptions,
 	wasCompacted: boolean,
 ): CompactionProjection {
-	const tokens = estimateTokens(
-		messages.map((message) => textOf(message)).join("\n"),
-	);
+	const tokens = estimateMessagesCompactionTokens(messages);
 	const shouldCompact =
 		!wasCompacted &&
 		options.triggerTokens > 0 &&
@@ -411,7 +421,7 @@ export function compactionHysteresisReleased(
 	options: SemanticCompactionOptions,
 ): boolean {
 	return (
-		estimateTokens(messages.map((message) => textOf(message)).join("\n")) <=
+		estimateMessagesCompactionTokens(messages) <=
 		Math.max(0, options.releaseTokens)
 	);
 }

@@ -9,6 +9,7 @@ export interface OpenResponsesTextDelta {
 export interface OpenResponsesFunctionCall {
 	type: "function_call";
 	call_id: string;
+	item_id?: string;
 	name: string;
 	arguments: string; // JSON string, may be partial during streaming
 }
@@ -16,12 +17,22 @@ export interface OpenResponsesFunctionCall {
 export interface OpenResponsesFunctionCallArgumentsDelta {
 	type: "function_call_arguments_delta";
 	call_id: string;
+	item_id?: string;
 	delta: string;
+}
+
+export interface OpenResponsesFunctionCallArgumentsDone {
+	type: "function_call_arguments_done";
+	call_id: string;
+	item_id?: string;
+	name?: string;
+	arguments: string; // complete JSON string for this item
 }
 
 export interface OpenResponsesFunctionCallDone {
 	type: "function_call_done";
 	call_id: string;
+	item_id?: string;
 	name: string;
 	arguments: string; // complete JSON string
 }
@@ -45,6 +56,7 @@ export type OpenResponsesEvent =
 	| OpenResponsesTextDelta
 	| OpenResponsesFunctionCall
 	| OpenResponsesFunctionCallArgumentsDelta
+	| OpenResponsesFunctionCallArgumentsDone
 	| OpenResponsesFunctionCallDone
 	| OpenResponsesFinish
 	| OpenResponsesError;
@@ -77,6 +89,7 @@ export function parseSseEvent(
 						type: "function_call",
 						call_id:
 							item.call_id || item.id || `call_${Date.now()}`,
+						item_id: typeof item.id === "string" ? item.id : undefined,
 						name: item.name,
 						arguments: item.arguments || "",
 					};
@@ -90,6 +103,10 @@ export function parseSseEvent(
 					return {
 						type: "function_call_arguments_delta",
 						call_id: callId,
+						item_id:
+							typeof payload.item_id === "string"
+								? payload.item_id
+								: undefined,
 						delta: payload.delta,
 					};
 				}
@@ -100,9 +117,16 @@ export function parseSseEvent(
 				const callId = payload.call_id || payload.item_id;
 				if (callId && typeof payload.arguments === "string") {
 					return {
-						type: "function_call_done",
+						type: "function_call_arguments_done",
 						call_id: callId,
-						name: payload.name || "",
+						item_id:
+							typeof payload.item_id === "string"
+								? payload.item_id
+								: undefined,
+						name:
+							typeof payload.name === "string" && payload.name
+								? payload.name
+								: undefined,
 						arguments: payload.arguments,
 					};
 				}
@@ -115,6 +139,7 @@ export function parseSseEvent(
 					return {
 						type: "function_call_done",
 						call_id: item.call_id || item.id,
+						item_id: typeof item.id === "string" ? item.id : undefined,
 						name: item.name,
 						arguments: item.arguments || "",
 					};
@@ -152,6 +177,31 @@ export async function* parseOpenResponsesStream(
 ): AsyncIterable<OpenResponsesEvent> {
 	const decoder = new TextDecoder();
 	let buffer = "";
+	const itemIdToCallId = new Map<string, string>();
+
+	const correlateEvent = (event: OpenResponsesEvent): OpenResponsesEvent => {
+		if (
+			(event.type === "function_call" ||
+				event.type === "function_call_done") &&
+			event.item_id &&
+			event.call_id
+		) {
+			itemIdToCallId.set(event.item_id, event.call_id);
+			return event;
+		}
+		if (
+			event.type === "function_call_arguments_delta" ||
+			event.type === "function_call_arguments_done"
+		) {
+			const mappedCallId =
+				(event.item_id && itemIdToCallId.get(event.item_id)) ||
+				itemIdToCallId.get(event.call_id);
+			if (mappedCallId && mappedCallId !== event.call_id) {
+				return { ...event, call_id: mappedCallId };
+			}
+		}
+		return event;
+	};
 
 	while (true) {
 		const { done, value } = await reader.read();
@@ -178,7 +228,7 @@ export async function* parseOpenResponsesStream(
 					if (dataLine.startsWith("data: ")) {
 						const data = dataLine.slice(6).trim();
 						const event = parseSseEvent(eventType, data);
-						if (event) yield event;
+						if (event) yield correlateEvent(event);
 					}
 				}
 			}
@@ -199,7 +249,7 @@ export async function* parseOpenResponsesStream(
 				if (i + 1 < lines.length && lines[i + 1].startsWith("data: ")) {
 					const data = lines[i + 1].slice(6).trim();
 					const event = parseSseEvent(eventType, data);
-					if (event) yield event;
+					if (event) yield correlateEvent(event);
 					i++;
 				}
 			}

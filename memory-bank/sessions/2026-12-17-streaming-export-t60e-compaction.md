@@ -11,21 +11,20 @@ Diagnosed and fixed an Android OOM crash during bulk chat export, added **Genera
 
 ## Key Changes
 
-- **Streaming chat export (T20)**: Added `streamChatExportToSink` (`md`, `json`, `jsonl`) with incremental `write`/`append`, per-session `peekSessionMessages`, event-loop yielding, upfront unique filename resolution, and live progress in `ExportModal`. Validated on Android with a 162 MiB export (319/319 sessions, 3,615 messages, 0 empty sessions, valid JSON).
+- **Streaming chat export (T20/T79)**: Merged `origin/main` (`674c028`) and ported `streamChatExportToSink` (`md`, `json`, `jsonl`) + `streamToVault` directly into `src/chatArchive/` (`resolve.ts`, `serialize.ts`, `saveToVault.ts`, `frontmatter.ts`, `actions.ts`), preserving Markdown YAML frontmatter, `hydrated` stripping, and unreadable-chat warnings (`_messagesUnavailable` / `failedChats`).
 - **Generate title (T15)**: Added **Generate title** before **Generate tags for this session** in `ActionBar.tsx` / `ChatToolbar.tsx` / `ChatApp.tsx`.
-- **Tool-call streaming (T60e)**: Forwarded `tool-input-start`/`delta`/`end` (`streaming.ts`) and `function_call_arguments.delta`/`done` (`OpenResponsesParser.ts`, `OpenResponsesLoop.ts`), added provisional *"Preparing…"* tool cards with in-place upsert (`ChatTurnOutput.ts`, `ToolCallNotification.tsx`), and fixed `<StreamingBubble>` gating (`ChatMessages.tsx`) when tool calls precede text. Verified live on Android.
-- **Compaction, `!debug` UX & PDF elision (T48/T48c/T15)**: Added `session_id` + compacted range retrieval hint and media token weight (`semanticCompaction.ts`), inline `Compacted N earlier messages · View summary` divider (`ChatMessages.tsx`), `!debug compaction` + `!` command autocomplete (`debugCommands.ts`, `builtinCommands.ts`, `ChatInput.tsx`, `ChatInputDecorations.tsx`), temporary modal for `!debug` output, toast-only success for `!debug compact`, and PDF base64 replay elision (`historyBuilder.ts`).
-- **Bug fixes (T15)**: Cleared `isEditing`/`originalMessages` immediately on edit resubmit (`turnLifecycle.ts`) and added `{ silent: true }` for background auto-title calls (`api.ts`, `sessionTitle.ts`).
+- **Tool-call streaming (T60e)**: Forwarded `tool-input-start`/`delta`/`end` (`streaming.ts`) and `function_call_arguments.delta`/`done` (`OpenResponsesParser.ts`, `OpenResponsesLoop.ts`), correlated OpenResponses `item_id` ↔ `call_id` with finalize-only execution, added provisional *"Preparing…"* tool cards with streaming partial-argument previews and in-place upsert (`ChatTurnOutput.ts`, `ToolCallNotification.tsx`), and fixed `<StreamingBubble>` gating (`ChatMessages.tsx`) when tool calls precede text.
+- **Compaction, `!debug` UX & PDF elision (T48/T48c/T15)**: Added `session_id` + `start_message_index=0` retrieval hint and true media token weighting (`semanticCompaction.ts`), inline `Compacted N earlier messages · View summary` divider (`ChatMessages.tsx`), `!debug compaction` + `!` command autocomplete (`debugCommands.ts`, `builtinCommands.ts`, `ChatInput.tsx`, `ChatInputDecorations.tsx`), temporary modal for `!debug` output, toast-only success for `!debug compact`, and PDF base64 replay elision (`historyBuilder.ts`).
+- **Bug fixes (T15)**: Scoped edit-state clearing on send strictly to the specific edit being resubmitted (`turnActions.ts`, `turnLifecycle.ts`) and added `{ silent: true }` for background auto-title calls (`api.ts`, `sessionTitle.ts`).
 
 ## Live Acceptance & Verification
 
-- Focused Vitest suites (`exportChat`, `ActionBar`, `semanticCompaction`, `historyBuilder`): 37/37 passed.
-- Production build (`npm run build`): passed.
-- Installed `main.js`, `manifest.json`, `styles.css` to Android `/sdcard/Notes/typora-notes/.obsidian/plugins/chat-lab/` with matching SHA-256 hashes.
-- User confirmed live: streaming export, tool-call streaming, T17a (Dataview), and T69a (Codex auth).
+- Initial commit `a7265e3` verified live on Android (162 MiB export, tool-call streaming, T17a Dataview, T69a Codex auth).
+- After merging `origin/main` (`674c028`) and addressing all code-review findings: 795/795 Vitest tests across 97 suites and production esbuild bundle pass (pending user commit; Android re-install/retest still needed for the post-review build).
 
 ## Remaining Follow-Ups
 
-- Commit `fix/streaming-chat-export` cleanly (keeping unrelated T40 working-tree files separate).
+- Commit the merged `fix/streaming-chat-export` review fixes (and restore stashed unrelated T40 files afterwards).
+- Re-install and retest the updated build on Android.
 - Content-addressed disk attachment blob store (`attachments/<sha256>.<ext>`) + `inspect_attachment` tool + WebDAV blob sync.
 - Generic streaming phase indicator (*Thinking → Preparing → Executing → Waiting*) in `ChatMessages.tsx`.

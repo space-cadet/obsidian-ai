@@ -39,6 +39,7 @@ interface ChatToolbarProps {
 	onNewChat: () => void;
 	onLoadChat: () => void;
 	onExportChat: () => void;
+	onImportChats?: () => void;
 	onOpenSync: () => void;
 	onCheckForUpdates?: () => void;
 	onToggleAutoApprove: () => void;
@@ -83,6 +84,7 @@ const ChatToolbar: React.FC<ChatToolbarProps> = ({
 	onNewChat,
 	onLoadChat,
 	onExportChat,
+	onImportChats,
 	onOpenSync,
 	onCheckForUpdates,
 	onToggleAutoApprove,
@@ -110,6 +112,7 @@ const ChatToolbar: React.FC<ChatToolbarProps> = ({
 					onNewChat={onNewChat}
 					onLoadChat={onLoadChat}
 					onExportChat={onExportChat}
+					onImportChats={onImportChats}
 					onOpenSync={onOpenSync}
 					onCheckForUpdates={onCheckForUpdates}
 					canLoad={hasHistory}

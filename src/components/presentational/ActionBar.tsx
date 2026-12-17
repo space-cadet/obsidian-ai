@@ -9,6 +9,8 @@ interface ActionBarProps {
 	onNewChat: () => void;
 	onLoadChat: () => void;
 	onExportChat: () => void;
+	/** Open the "Import chats…" picker. */
+	onImportChats?: () => void;
 	onOpenSync: () => void;
 	onCheckForUpdates?: () => void;
 	canLoad: boolean;
@@ -44,6 +46,7 @@ const ActionBar: React.FC<ActionBarProps> = ({
 	onNewChat,
 	onLoadChat,
 	onExportChat,
+	onImportChats,
 	onOpenSync,
 	onCheckForUpdates,
 	canLoad,
@@ -158,10 +161,18 @@ const ActionBar: React.FC<ActionBarProps> = ({
 		menu.addSeparator();
 		menu.addItem((item) =>
 			item
-				.setTitle("Export sessions…")
+				.setTitle("Export chats…")
 				.setIcon("download")
 				.onClick(() => onExportChat()),
 		);
+		if (onImportChats) {
+			menu.addItem((item) =>
+				item
+					.setTitle("Import chats…")
+					.setIcon("file-input")
+					.onClick(() => onImportChats()),
+			);
+		}
 		if (onCheckForUpdates) {
 			menu.addSeparator();
 			menu.addItem((item) =>

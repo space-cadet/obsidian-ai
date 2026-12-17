@@ -281,4 +281,43 @@ describe("semantic compaction", () => {
 			800,
 		);
 	});
+
+	it("counts estimated media token weight rather than media label words in compaction planning and hysteresis", () => {
+		const imageMessage: ChatMessage = {
+			id: "user-img",
+			role: "user",
+			content: "see image",
+			timestamp: 0,
+			resolvedParts: [{ type: "image", image: "data:image/png;base64,AAA" }],
+		};
+		const messages = [
+			imageMessage,
+			message("assistant", "ok"),
+			message("user", "next"),
+		];
+		const plan = planSemanticCompaction(
+			messages,
+			{ triggerTokens: 500, releaseTokens: 500, keepRecentMessages: 1 },
+			false,
+		);
+		expect(plan.shouldCompact).toBe(true);
+		expect(
+			compactionHysteresisReleased(messages, {
+				triggerTokens: 500,
+				releaseTokens: 500,
+				keepRecentMessages: 1,
+			}),
+		).toBe(false);
+	});
+
+	it("references start_message_index in the compaction retrieval hint", () => {
+		const formatted = formatCompactionSummary(
+			{ keyDecisions: ["Use bounded replay"] },
+			{ sessionId: "session-42", compactedMessageCount: 5 },
+		);
+		expect(formatted).toContain(
+			'call read_chat_session with session_id="session-42" (start_message_index=0)',
+		);
+		expect(formatted).not.toContain("start_message=");
+	});
 });

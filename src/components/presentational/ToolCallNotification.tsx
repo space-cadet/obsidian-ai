@@ -65,7 +65,17 @@ function ToolCallSummary({
 	};
 
 	const getDetailText = () => {
-		if (toolCall.isProvisional && !result) return "Preparing…";
+		if (toolCall.isProvisional && !result) {
+			const preview = toolCall.partialArgsText
+				?.replace(/\s+/g, " ")
+				.trim();
+			if (preview) {
+				const snippet =
+					preview.length > 80 ? preview.slice(0, 80) + "…" : preview;
+				return `Preparing… ${snippet}`;
+			}
+			return "Preparing…";
+		}
 		if (result?.providerName) return result.providerName;
 		if (toolName === "search_notes") {
 			const query = (args as any).query ?? "";
@@ -115,7 +125,18 @@ function ToolCallDetail({
 	result?: ToolResult;
 	onOpenPastSession?: (sessionId: string, messageId: string) => void;
 }): React.ReactElement | null {
-	if (!result) return null;
+	if (!result) {
+		if (toolCall.isProvisional && toolCall.partialArgsText) {
+			return (
+				<div className="tool-call-detail-content">
+					<pre className="tool-call-preview">
+						{toolCall.partialArgsText}
+					</pre>
+				</div>
+			);
+		}
+		return null;
+	}
 
 	const { toolName } = toolCall;
 

@@ -107,8 +107,14 @@ export class ChatTurnOutput {
 
 	snapshot(): ChatTurnOutputSnapshot {
 		const stripProvisional = (call: ToolCall): ToolCall => {
-			if (!call.isProvisional) return call;
-			const { isProvisional: _isProvisional, ...clean } = call;
+			if (!call.isProvisional && call.partialArgsText === undefined) {
+				return call;
+			}
+			const {
+				isProvisional: _isProvisional,
+				partialArgsText: _partialArgsText,
+				...clean
+			} = call;
 			return clean;
 		};
 		return {

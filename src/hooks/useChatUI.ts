@@ -9,10 +9,11 @@ export interface UseChatUIResult {
 	openSessionPicker: () => void;
 	closeSessionPicker: () => void;
 
-	showExportModal: boolean;
-	setShowExportModal: React.Dispatch<React.SetStateAction<boolean>>;
-	openExportModal: () => void;
-	closeExportModal: () => void;
+	/** Chat History opened in Select mode (bulk copy/export). */
+	historySelectMode: boolean;
+	setHistorySelectMode: React.Dispatch<React.SetStateAction<boolean>>;
+	/** Open Chat History in Select mode (chat menu "Export chats…"). */
+	openHistoryForExport: () => void;
 
 	showContextPicker: boolean;
 	setShowContextPicker: React.Dispatch<React.SetStateAction<boolean>>;
@@ -97,16 +98,18 @@ export interface UseChatUIResult {
 export function useChatUI(): UseChatUIResult {
 	// --- Modals ---
 	const [showSessionPicker, setShowSessionPicker] = useState(false);
-	const [showExportModal, setShowExportModal] = useState(false);
+	const [historySelectMode, setHistorySelectMode] = useState(false);
 	const [showContextPicker, setShowContextPicker] = useState(false);
 
 	const openSessionPicker = useCallback(() => setShowSessionPicker(true), []);
-	const closeSessionPicker = useCallback(
-		() => setShowSessionPicker(false),
-		[],
-	);
-	const openExportModal = useCallback(() => setShowExportModal(true), []);
-	const closeExportModal = useCallback(() => setShowExportModal(false), []);
+	const closeSessionPicker = useCallback(() => {
+		setShowSessionPicker(false);
+		setHistorySelectMode(false);
+	}, []);
+	const openHistoryForExport = useCallback(() => {
+		setHistorySelectMode(true);
+		setShowSessionPicker(true);
+	}, []);
 	const openContextPicker = useCallback(() => setShowContextPicker(true), []);
 	const closeContextPicker = useCallback(
 		() => setShowContextPicker(false),
@@ -283,7 +286,7 @@ export function useChatUI(): UseChatUIResult {
 	// --- Reset ---
 	const resetUIState = useCallback(() => {
 		setShowSessionPicker(false);
-		setShowExportModal(false);
+		setHistorySelectMode(false);
 		setShowContextPicker(false);
 		setZenMode(false);
 		setDebateMode(false);
@@ -309,10 +312,9 @@ export function useChatUI(): UseChatUIResult {
 		setShowSessionPicker,
 		openSessionPicker,
 		closeSessionPicker,
-		showExportModal,
-		setShowExportModal,
-		openExportModal,
-		closeExportModal,
+		historySelectMode,
+		setHistorySelectMode,
+		openHistoryForExport,
 		showContextPicker,
 		setShowContextPicker,
 		openContextPicker,

@@ -2,12 +2,14 @@ import { App, Notice, Setting } from "obsidian";
 import { checkDataHealth, type HealthReport } from "../diagnostics/dataHealth";
 import { DataRepairModal } from "../modals/DataRepairModal";
 import type { FileLogger } from "../logger";
+import { saveToVault } from "../chatArchive/saveToVault";
 
 export function renderDataHealth(
 	container: HTMLElement,
 	app: App,
 	pluginId: string,
 	logger?: Pick<FileLogger, "log">,
+	exportFolder = "",
 ): void {
 	let report: HealthReport | undefined;
 	const status = container.createEl("p", {
@@ -95,9 +97,10 @@ export function renderDataHealth(
 					if (!report) return;
 					btn.setDisabled(true);
 					try {
-						const filename = `chat-lab-health-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
-						await app.vault.create(
-							filename,
+						const filename = await saveToVault(
+							app.vault,
+							exportFolder,
+							`chat-lab-health-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
 							JSON.stringify(report, null, 2),
 						);
 						logger?.log("info", "[DataHealth] Report exported");

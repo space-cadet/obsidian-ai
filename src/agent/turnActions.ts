@@ -9,6 +9,7 @@ import type { TurnLifecycleDeps } from "./turnLifecycle";
  */
 export class TurnActionController {
 	private readonly approvingToolCalls = new Set<string>();
+	private activeEdit: { sessionId: string; messageId: string } | null = null;
 
 	constructor(
 		private readonly getDeps: () => TurnLifecycleDeps,
@@ -146,8 +147,20 @@ export class TurnActionController {
 				`restored ${msg.attachments?.length ?? 0} attachment(s), ` +
 				`${msg.contextItems?.length ?? 0} context item(s)`,
 		);
+		this.activeEdit = { sessionId: currentActiveId, messageId };
 		deps.ui.setIsEditing(true);
 		deps.ui.setEditMessageText(msg.content);
+	};
+
+	/**
+	 * Consume the active edit for `sessionId` when that specific edit is
+	 * resubmitted. Returns true only if `sessionId` has an active edit started
+	 * via `edit()`, preventing ordinary sends from clearing unrelated edit state.
+	 */
+	consumePendingEdit = (sessionId: string): boolean => {
+		if (this.activeEdit?.sessionId !== sessionId) return false;
+		this.activeEdit = null;
+		return true;
 	};
 
 	cancelEdit = (): void => {
@@ -155,6 +168,7 @@ export class TurnActionController {
 		const currentActiveId = deps.activeSessionIdRef.current;
 		if (!currentActiveId || deps.ui.originalMessages.length === 0) return;
 
+		this.activeEdit = null;
 		this.updateMessages(currentActiveId, deps.ui.originalMessages);
 		deps.ui.setIsEditing(false);
 		deps.ui.setOriginalMessages([]);

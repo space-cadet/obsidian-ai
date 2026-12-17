@@ -100,11 +100,8 @@ describe("TurnLifecycle compaction command", () => {
 				userIntent: ["Test compaction"],
 			},
 		});
-		expect(sessions[0].messages).toHaveLength(7);
-		expect(sessions[0].messages[6]).toMatchObject({
-			isDebug: true,
-			content: expect.stringContaining("Summary validated and saved"),
-		});
+		// Manual compaction reports success via Notice and keeps the transcript clean.
+		expect(sessions[0].messages).toHaveLength(6);
 	});
 
 	it("logs actionable bounded diagnostics when compaction is rejected", async () => {

@@ -10,6 +10,8 @@ export interface ToolCall {
 	providerMetadata?: Record<string, unknown>;
 	/** Transient UI-only flag while tool arguments are still streaming. Never persisted. */
 	isProvisional?: boolean;
+	/** Transient UI-only raw argument text received while streaming. Never persisted. */
+	partialArgsText?: string;
 }
 
 import type { ProviderTokenUsage } from "../types";

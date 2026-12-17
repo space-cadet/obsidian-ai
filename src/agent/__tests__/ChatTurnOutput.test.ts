@@ -92,4 +92,45 @@ describe("ChatTurnOutput", () => {
 			),
 		).toEqual(["call-1", "call-2"]);
 	});
+
+	it("upserts provisional calls in place and strips transient streaming fields on snapshot", () => {
+		const output = new ChatTurnOutput((text) => text);
+		output.recordToolCall({
+			toolCallId: "call-stream",
+			toolName: "read_note",
+			args: {},
+			isProvisional: true,
+			partialArgsText: '{"path":"Notes/',
+		});
+		const liveParts = output.recordToolCall({
+			toolCallId: "call-stream",
+			toolName: "read_note",
+			args: {},
+			isProvisional: true,
+			partialArgsText: '{"path":"Notes/a.md"}',
+		});
+		expect(liveParts).toHaveLength(1);
+		expect(liveParts[0]).toMatchObject({
+			type: "tool_call",
+			call: {
+				toolCallId: "call-stream",
+				isProvisional: true,
+				partialArgsText: '{"path":"Notes/a.md"}',
+			},
+		});
+
+		const persisted = output.snapshot();
+		expect(persisted.toolCalls[0].call).not.toHaveProperty("isProvisional");
+		expect(persisted.toolCalls[0].call).not.toHaveProperty(
+			"partialArgsText",
+		);
+		expect(persisted.contentParts[0]).toEqual({
+			type: "tool_call",
+			call: {
+				toolCallId: "call-stream",
+				toolName: "read_note",
+				args: {},
+			},
+		});
+	});
 });

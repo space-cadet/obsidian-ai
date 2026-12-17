@@ -41,10 +41,15 @@ export class OpenResponsesLoop {
 	private onTokenUpdate?: (runningTotal: number) => void;
 
 	private accumulatedText = "";
-	private pendingFunctionCalls: Map<
+	private streamingFunctionCalls: Map<
 		string,
 		{ name: string; arguments: string }
 	> = new Map();
+	private finalizedFunctionCalls: Map<
+		string,
+		{ name: string; arguments: string }
+	> = new Map();
+	private itemIdToCallId: Map<string, string> = new Map();
 
 	constructor(options: OpenResponsesLoopOptions) {
 		this.agentApi = options.agentApi;
@@ -93,12 +98,22 @@ export class OpenResponsesLoop {
 		let runningTotal = 0;
 		let totalAccumulatedText = ""; // Track text across all steps for UI
 
+		const resolveCallId = (event: {
+			call_id: string;
+			item_id?: string;
+		}): string =>
+			(event.item_id && this.itemIdToCallId.get(event.item_id)) ||
+			this.itemIdToCallId.get(event.call_id) ||
+			event.call_id;
+
 		const consumeStream = async (
 			events: AsyncIterable<OpenResponsesEvent>,
 		): Promise<void> => {
 			// Reset per-response state, but keep totalAccumulatedText for the UI.
 			this.accumulatedText = "";
-			this.pendingFunctionCalls.clear();
+			this.streamingFunctionCalls.clear();
+			this.finalizedFunctionCalls.clear();
+			this.itemIdToCallId.clear();
 
 			for await (const event of events) {
 				if (signal?.aborted) break;
@@ -114,8 +129,14 @@ export class OpenResponsesLoop {
 						break;
 
 					case "function_call":
-						// Collect partial function calls (arguments may be streamed)
-						this.pendingFunctionCalls.set(event.call_id, {
+						// Collect provisional function call identity (never executed until finalized)
+						if (event.item_id) {
+							this.itemIdToCallId.set(
+								event.item_id,
+								event.call_id,
+							);
+						}
+						this.streamingFunctionCalls.set(event.call_id, {
 							name: event.name,
 							arguments: event.arguments,
 						});
@@ -124,29 +145,71 @@ export class OpenResponsesLoop {
 							toolName: event.name,
 							args: {},
 							isProvisional: true,
+							partialArgsText: event.arguments || undefined,
 						});
 						break;
 
 					case "function_call_arguments_delta": {
-						const existing = this.pendingFunctionCalls.get(
-							event.call_id,
-						);
+						const callId = resolveCallId(event);
+						const existing =
+							this.streamingFunctionCalls.get(callId);
 						if (existing) {
 							existing.arguments += event.delta;
+							this.onToolCall?.({
+								toolCallId: callId,
+								toolName: existing.name,
+								args: {},
+								isProvisional: true,
+								partialArgsText: existing.arguments,
+							});
+						}
+						break;
+					}
+
+					case "function_call_arguments_done": {
+						const callId = resolveCallId(event);
+						const existing =
+							this.streamingFunctionCalls.get(callId);
+						const resolvedName = event.name || existing?.name || "";
+						if (existing) {
+							existing.arguments = event.arguments;
+						}
+						if (callId && resolvedName) {
+							this.finalizedFunctionCalls.set(callId, {
+								name: resolvedName,
+								arguments: event.arguments,
+							});
+							this.onToolCall?.({
+								toolCallId: callId,
+								toolName: resolvedName,
+								args: {},
+								isProvisional: true,
+								partialArgsText: event.arguments,
+							});
 						}
 						break;
 					}
 
 					case "function_call_done": {
-						// Complete function call — update with final arguments
-						const existing = this.pendingFunctionCalls.get(
-							event.call_id,
-						);
+						// Complete function call — correlate item_id and mark finalized for execution
+						const callId =
+							event.call_id ||
+							(event.item_id
+								? this.itemIdToCallId.get(event.item_id)
+								: undefined) ||
+							"";
+						if (event.item_id && callId) {
+							this.itemIdToCallId.set(event.item_id, callId);
+						}
+						const existing =
+							this.streamingFunctionCalls.get(callId);
 						const resolvedName = event.name || existing?.name || "";
-						this.pendingFunctionCalls.set(event.call_id, {
-							name: resolvedName,
-							arguments: event.arguments,
-						});
+						if (callId && resolvedName) {
+							this.finalizedFunctionCalls.set(callId, {
+								name: resolvedName,
+								arguments: event.arguments,
+							});
+						}
 						break;
 					}
 
@@ -176,7 +239,7 @@ export class OpenResponsesLoop {
 		);
 
 		while (
-			this.pendingFunctionCalls.size > 0 &&
+			this.finalizedFunctionCalls.size > 0 &&
 			step < this.maxSteps &&
 			!signal?.aborted
 		) {
@@ -187,12 +250,12 @@ export class OpenResponsesLoop {
 
 			// Tool call detected — count args only (text already counted incrementally)
 			const stepArgsTokens = Array.from(
-				this.pendingFunctionCalls.values(),
+				this.finalizedFunctionCalls.values(),
 			).reduce((sum, fc) => sum + estimateTokens(fc.arguments || ""), 0);
 			runningTotal += stepArgsTokens;
 			this.onTokenUpdate?.(runningTotal);
 
-			// Execute pending function calls
+			// Execute finalized function calls only
 			const rawFunctionCallOutputs: Array<{
 				call_id: string;
 				output: string;
@@ -200,7 +263,7 @@ export class OpenResponsesLoop {
 				result: ToolResult;
 			}> = [];
 
-			for (const [call_id, fc] of this.pendingFunctionCalls) {
+			for (const [call_id, fc] of this.finalizedFunctionCalls) {
 				if (signal?.aborted) break;
 				let args: Record<string, unknown>;
 				let argumentError: string | undefined;
@@ -348,7 +411,7 @@ export class OpenResponsesLoop {
 			stepTokenEstimates.push(stepArgsTokens + stepResultTokens);
 		}
 
-		if (this.pendingFunctionCalls.size > 0 && step >= this.maxSteps) {
+		if (this.finalizedFunctionCalls.size > 0 && step >= this.maxSteps) {
 			console.warn(
 				`[OpenResponsesLoop] Max steps (${this.maxSteps}) reached`,
 			);

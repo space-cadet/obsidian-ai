@@ -1,0 +1,101 @@
+<title>{{TITLE}}</title>
+<meta name="claude:search" content="A proposal page showing before and after mockups of user interface surfaces and a module wiring diagram for a planned code change, split into phases. Resembles an engineering datasheet with a blue title strip and pale panels.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d12,#e8ebf5);--mute:light-dark(#555b6b,#9aa3bd);--line:light-dark(#d5d9e4,#262c40);--zone:light-dark(#eef2ff,#121933);--blue:light-dark(#1240e0,#7d9bff);--add:light-dark(#0b7a3e,#4fd08a);--addbg:light-dark(#e6f6ec,#0f2a1c);--del:light-dark(#b42318,#ff8a80);--delbg:light-dark(#fdecea,#2c1414);--modal:light-dark(#fff,#161b2c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:26px;margin-bottom:6px}h3{font-size:18px}
+p{margin:.4em 0;max-width:68ch}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;overflow-wrap:anywhere}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.strip{background:#1240e0;color:#fff;padding-block:28px 30px}.strip p{color:#dfe6ff;font-size:17px}
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px;align-items:start}
+.phases{display:grid;gap:14px}
+.phase{border:1px solid var(--line);border-left:4px solid var(--blue);padding:14px 16px}
+.phase ul{margin:6px 0 0;padding-left:18px}.phase li{margin:3px 0}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:3px;background:var(--zone);color:var(--blue);white-space:nowrap}
+.tag.ui{background:var(--addbg);color:var(--add)}
+.meta{color:var(--mute);font-size:13px}
+.modal{background:var(--modal);border:1px solid var(--line);border-radius:10px;font-size:14px;overflow:hidden}
+.mh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}.mh b{font-family:"Space Grotesk",sans-serif;font-size:16px;margin-right:auto}
+.btn{border:1px solid var(--line);border-radius:6px;padding:3px 10px;background:var(--bg);font-size:13px;white-space:nowrap}.btn.cta{background:var(--blue);color:#fff;border-color:var(--blue)}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid var(--line)}.row.sel{background:var(--zone)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:var(--zone);border-top:1px solid var(--line)}
+.note{font-size:13px;color:var(--mute);padding:6px 14px 10px}
+.new{outline:2px dashed var(--add);outline-offset:2px}.gone{text-decoration:line-through;color:var(--del)}
+.alt{background:var(--zone)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:18px}
+.panel{border:1px solid var(--line);background:var(--bg);padding:16px;display:grid;gap:12px;align-content:start}
+.ba{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ba>div>.lbl{font-size:13px;font-weight:600;color:var(--mute);margin-bottom:6px}.ba>div:last-child>.lbl{color:var(--add)}
+.menu{border:1px solid var(--line);border-radius:8px;background:var(--modal);font-size:14px;padding:4px 0}.menu div{padding:5px 12px}.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+ul.chg{margin:0;padding-left:18px}ul.chg li{margin:4px 0}
+.toggle{display:inline-flex;border:1px solid var(--blue);border-radius:6px;overflow:hidden;margin:10px 0 16px}
+.toggle button{font:600 14px Inter,sans-serif;padding:7px 16px;border:0;background:transparent;color:var(--blue);cursor:pointer;min-height:40px}.toggle button[aria-pressed=true]{background:var(--blue);color:#fff}
+.dia{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1.15fr) 40px minmax(0,.8fr)}
+.col h3{font-size:15px;color:var(--mute);margin-bottom:8px}
+.node{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:8px;background:var(--bg);font-size:14px}.node .mono{display:block;color:var(--mute)}
+.node.newn{border-color:var(--add);background:var(--addbg)}.node.bad{border-color:var(--del);background:var(--delbg)}
+.uses{font-size:13px;color:var(--blue);display:block;margin-top:2px}
+.arrow{display:flex;align-items:center;justify-content:center;color:var(--blue);font-size:22px}
+.hubbox{border:2px solid var(--blue);border-radius:8px;padding:10px;background:var(--zone)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid var(--line)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--mute);font-size:13px}
+.q{border-left:4px solid var(--blue);background:var(--zone);padding:14px 16px;margin-top:18px}
+@media(max-width:900px){.top,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.dia{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg);height:30px}}
+@media(max-width:600px){.ba{grid-template-columns:minmax(0,1fr)}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px;flex:none}}
+</style>
+
+<div class="band strip"><div class="wrap"><h1>{{TITLE}}</h1><p>{{SUBTITLE}}</p></div></div>
+
+<div class="band"><div class="wrap top">
+<div><h2>{{HERO_TITLE}}</h2><p class="meta">{{HERO_NOTE}}</p>
+<!-- Use .modal > .mh / .row / .bar. Mark new controls with class "new". -->
+{{HERO_MOCKUP}}</div>
+<div class="phases">
+<!-- <div class="phase"><h3>Phase 1 <span class="tag">no UI change</span></h3><ul><li>...</li></ul></div> -->
+{{PHASES}}</div>
+</div></div>
+
+<div class="band alt"><div class="wrap"><h2>Each surface, before and after</h2>
+<div class="grid2">
+<!-- <div class="panel"><h3>Surface</h3><div class="ba"><div><div class="lbl">Now</div>...</div><div><div class="lbl">After</div>...</div></div><ul class="chg"><li>...</li></ul></div> -->
+{{PANELS}}</div></div></div>
+
+<div class="band"><div class="wrap"><h2>Code changes</h2>
+<p>Who calls what. Toggle between today's wiring and the wiring after the change.</p>
+<div class="toggle" role="group" aria-label="Diagram state"><button id="b-now" aria-pressed="false">Now</button><button id="b-after" aria-pressed="true">After</button></div>
+<div id="dia"></div>
+<div class="legend"><span><i style="background:var(--zone);border-color:var(--blue)"></i>shared module</span><span><i style="background:var(--addbg);border-color:var(--add)"></i>new</span><span><i style="background:var(--delbg);border-color:var(--del)"></i>removed or duplicated</span></div>
+<h3 style="margin-top:28px">Fixes along the way</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Where</th><th>Today</th><th>After</th></tr></thead><tbody>
+<!-- <tr><td data-l="Where">..</td><td data-l="Today">..</td><td data-l="After">..</td></tr> -->
+{{FIXES_TABLE_ROWS}}</tbody></table></div>
+<div class="q"><b>Your decision:</b> {{DECISION}}</div>
+</div></div>
+
+<script>{
+// N(title, path, uses, cls): cls is "", "hub", "newn" or "bad". Values are text; escape if they come from user data.
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N=(t,p,u,c)=>`<div class="node ${esc(c||'')}">${esc(t)}${p?`<span class="mono">${esc(p)}</span>`:''}${u?`<span class="uses">${esc(u)}</span>`:''}</div>`;
+// Three columns each: {h: heading, nodes: [N(...)], box: true to wrap in the shared-module box}
+const col=c=>`<div class="col"><h3>${esc(c.h)}</h3>${c.box?'<div class="hubbox">':''}${c.nodes.join('')}${c.box?'</div>':''}</div>`;
+const diagram=cols=>`<div class="dia">${col(cols[0])}<div class="arrow">→</div>${col(cols[1])}<div class="arrow">→</div>${col(cols[2])}</div>`;
+const NOW=diagram([
+ {h:'Callers',nodes:[N('Example caller','src/example.ts','own save logic','bad')]},
+ {h:'Helpers',nodes:[N('Helper','src/helper.ts')]},
+ {h:'Storage',nodes:[N('Store','src/store.ts')]}]);
+const AFTER=diagram([
+ {h:'Callers',nodes:[N('Example caller','src/example.ts','shared.save()')]},
+ {h:'src/shared/',box:true,nodes:[N('save.ts','one save helper','','newn')]},
+ {h:'Storage',nodes:[N('Store','src/store.ts')]}]);
+const dia=document.getElementById('dia'),bn=document.getElementById('b-now'),ba=document.getElementById('b-after');
+const show=a=>{dia.innerHTML=a?AFTER:NOW;ba.setAttribute('aria-pressed',a);bn.setAttribute('aria-pressed',!a)};
+bn.onclick=()=>show(false);ba.onclick=()=>show(true);show(true);
+}</script>

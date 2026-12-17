@@ -5,7 +5,7 @@ import {
 	serializeChatExport,
 	serializeToJSON,
 	streamChatExportToSink,
-} from "../exportChat";
+} from "../serialize";
 
 const session: ChatSession = {
 	id: "session-1",
@@ -319,8 +319,60 @@ describe("streamChatExportToSink", () => {
 		expect(appends.length).toBeGreaterThanOrEqual(4);
 		const output = getOutput();
 		expect(output).toContain("# Exported Chat Sessions");
+		expect(output).toContain("chatlab: 1");
 		expect(output).toContain("## Session 1: Debug export");
 		expect(output).toContain("## Session 2: Unhydrated chat");
 		expect(output).toContain("Hello from disk");
+	});
+
+	it("marks unreadable unhydrated sessions as unavailable and reports failures across formats", async () => {
+		const unreadable: ChatSession = {
+			id: "session-broken",
+			title: "Broken backup",
+			createdAt: 30,
+			updatedAt: 40,
+			contextItems: [],
+			hydrated: false,
+			messageCount: 4,
+			messages: [],
+		};
+		const emptyPeek = vi.fn().mockResolvedValue([]);
+
+		// JSON
+		const jsonSink = makeSink();
+		const jsonRes = await streamChatExportToSink({
+			sessions: [session, unreadable],
+			scope: "all",
+			format: "json",
+			sink: jsonSink.sink,
+			peekSessionMessages: emptyPeek,
+			yieldBetweenSessions: async () => {},
+		});
+		expect(jsonRes.failed).toHaveLength(1);
+		expect(jsonRes.failed[0]).toMatchObject({
+			id: "session-broken",
+			title: "Broken backup",
+			expectedMessages: 4,
+		});
+		const parsedJson = JSON.parse(jsonSink.getOutput());
+		expect(parsedJson.sessions[1]._messagesUnavailable).toBe(true);
+		expect(parsedJson.sessions[1]).not.toHaveProperty("hydrated");
+
+		// Markdown with YAML frontmatter
+		const mdSink = makeSink();
+		const mdRes = await streamChatExportToSink({
+			sessions: [session, unreadable],
+			scope: "all",
+			format: "md",
+			sink: mdSink.sink,
+			peekSessionMessages: emptyPeek,
+			yieldBetweenSessions: async () => {},
+		});
+		expect(mdRes.failed).toHaveLength(1);
+		const mdOut = mdSink.getOutput();
+		expect(mdOut).toContain('"messagesUnavailable":true');
+		expect(mdOut).toContain(
+			"unavailable (4 stored messages could not be read)",
+		);
 	});
 });

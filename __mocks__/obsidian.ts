@@ -3,7 +3,15 @@ export class MarkdownView {
 }
 
 export class Notice {
-	constructor(public message: string) {}
+	constructor(
+		public message: string,
+		public timeout?: number,
+	) {}
+	setMessage(message: string): this {
+		this.message = message;
+		return this;
+	}
+	hide(): void {}
 }
 
 export function setIcon(element: HTMLElement, icon: string): void {
@@ -197,6 +205,8 @@ export class Platform {
 }
 
 export class Component {
+	load(): void {}
+	unload(): void {}
 	registerEvent(event: any): void {}
 	registerDomEvent(el: any, type: any, callback: any): void {}
 	registerInterval(id: number): void {}
@@ -390,21 +400,68 @@ export class Editor {
 	redo(): void {}
 }
 
+function enhanceObsidianEl(el: HTMLElement): HTMLElement {
+	const anyEl = el as any;
+	if (!anyEl.setText) {
+		anyEl.setText = (text: string) => {
+			el.textContent = text;
+			return el;
+		};
+	}
+	if (!anyEl.empty) {
+		anyEl.empty = () => {
+			el.innerHTML = "";
+			return el;
+		};
+	}
+	if (!anyEl.setCssStyles) {
+		anyEl.setCssStyles = (styles: Partial<CSSStyleDeclaration>) => {
+			Object.assign(el.style, styles);
+			return el;
+		};
+	}
+	if (!anyEl.createEl) {
+		anyEl.createEl = (
+			tag: string,
+			opts?: { cls?: string; text?: string },
+		) => {
+			const child = enhanceObsidianEl(document.createElement(tag));
+			if (opts?.cls) child.className = opts.cls;
+			if (opts?.text) child.textContent = opts.text;
+			el.appendChild(child);
+			return child;
+		};
+	}
+	if (!anyEl.createDiv) {
+		anyEl.createDiv = (opts?: { cls?: string; text?: string }) =>
+			anyEl.createEl("div", opts);
+	}
+	return el;
+}
+
 export class Modal {
 	app: any;
 	containerEl: HTMLElement;
 	modalEl: HTMLElement;
+	titleEl: HTMLElement;
+	contentEl: HTMLElement;
 	constructor(app: any) {
 		this.app = app;
-		this.containerEl = document.createElement("div");
-		this.modalEl = document.createElement("div");
+		this.containerEl = enhanceObsidianEl(document.createElement("div"));
+		this.modalEl = enhanceObsidianEl(document.createElement("div"));
+		this.titleEl = enhanceObsidianEl(document.createElement("div"));
+		this.contentEl = enhanceObsidianEl(document.createElement("div"));
 	}
 	open(): void {}
 	close(): void {}
 	onOpen(): void {}
 	onClose(): void {}
-	setTitle(title: string): void {}
-	setContent(content: string): void {}
+	setTitle(title: string): void {
+		this.titleEl.textContent = title;
+	}
+	setContent(content: string): void {
+		this.contentEl.textContent = content;
+	}
 }
 
 export class TextFileView extends View {
@@ -419,6 +476,16 @@ export class TextFileView extends View {
 }
 
 export class MarkdownRenderer {
+	static render(
+		_app: any,
+		markdown: string,
+		el: HTMLElement,
+		_sourcePath: string,
+		_component: Component,
+	): Promise<void> {
+		el.textContent = markdown;
+		return Promise.resolve();
+	}
 	static renderMarkdown(
 		markdown: string,
 		el: HTMLElement,

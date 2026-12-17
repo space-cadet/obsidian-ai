@@ -8,3 +8,5 @@ package-lock.json
 AGENTS.md
 CLAUDE.md
 docs/community-plugin-submission.md
+styles.css
+.claude/skills/code-change-schematic/template.html

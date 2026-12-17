@@ -192,8 +192,8 @@ function makeDeps(
 		dropdownRef: { current: null },
 		showSessionPicker: false,
 		setShowSessionPicker: vi.fn(),
-		showExportModal: false,
-		setShowExportModal: vi.fn(),
+		historySelectMode: false,
+		setHistorySelectMode: vi.fn(),
 		showContextPicker: false,
 		setShowContextPicker: vi.fn(),
 		isZenMode: false,
@@ -404,6 +404,90 @@ describe("useMessageActions", () => {
 		expect(deps.patchRuntime).toHaveBeenCalledWith(
 			"session-A",
 			expect.objectContaining({ isStreaming: false }),
+		);
+	});
+
+	it("clears edit state immediately when resubmitting that session's edit, even if switching tabs mid-stream", async () => {
+		let finishTurn!: (value: {
+			text: string;
+			tokenEstimate: number;
+		}) => void;
+		mockRunChatTurn.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					finishTurn = resolve;
+				}),
+		);
+		const activeSessionIdRef = { current: "session-A" as string | null };
+		const composer = {
+			isEditing: false,
+			originalMessages: [] as any[],
+			editMessageText: "",
+			messageAttachments: [] as any[],
+			contextItems: [] as any[],
+		};
+		const ui = {
+			...makeDeps().ui,
+			selectedProfileIds: new Set(["p1"]),
+			setIsEditing: vi.fn((value) => (composer.isEditing = value)),
+			setOriginalMessages: vi.fn(
+				(value) => (composer.originalMessages = value),
+			),
+			setEditMessageText: vi.fn(
+				(value) => (composer.editMessageText = value),
+			),
+			setMessageAttachments: vi.fn(
+				(value) => (composer.messageAttachments = value),
+			),
+		};
+		const deps = makeDeps({
+			plugin: {
+				...mockPlugin,
+				settings: { ...mockPlugin.settings, enableAgentTools: true },
+			} as any,
+			activeSessionIdRef,
+			sessionsRef: {
+				current: [
+					{
+						id: "session-A",
+						messages: [
+							{
+								id: "msg-1",
+								role: "user",
+								content: "original prompt",
+								timestamp: 1,
+							},
+						],
+						contextItems: [],
+					},
+					{ id: "session-B", messages: [], contextItems: [] },
+				] as any[],
+			},
+			ui: ui as any,
+			setContextItems: vi.fn((value) => (composer.contextItems = value)),
+		});
+		const { result } = renderHook(() => useMessageActions(deps));
+
+		act(() => {
+			result.current.handleEditMessage("msg-1");
+		});
+		expect(composer.isEditing).toBe(true);
+		expect(composer.originalMessages).toHaveLength(1);
+
+		await act(async () => {
+			await result.current.handleSend("revised prompt");
+		});
+		await vi.waitFor(() => expect(mockRunChatTurn).toHaveBeenCalledOnce());
+
+		// Edit state is cleared as soon as the edited message is resubmitted.
+		expect(composer.isEditing).toBe(false);
+		expect(composer.originalMessages).toEqual([]);
+		expect(composer.editMessageText).toBe("");
+
+		activeSessionIdRef.current = "session-B";
+		finishTurn({ text: "reply", tokenEstimate: 1 });
+		await vi.waitFor(() =>
+			expect(deps.releaseSessionRun).toHaveBeenCalledWith("session-A"),
 		);
 	});
 
@@ -1125,6 +1209,44 @@ describe("useMessageActions", () => {
 	});
 
 	describe("handleSend — single chat remote attribution", () => {
+		it("clears streaming state when the request is over the context budget", async () => {
+			const patchRuntime = vi.fn();
+			const session = {
+				id: "session-1",
+				messages: [],
+				title: "Test",
+				createdAt: 1,
+				updatedAt: 1,
+				contextItems: [],
+			} as any;
+			const deps = makeDeps({
+				plugin: {
+					...mockPlugin,
+					settings: { ...mockPlugin.settings, maxRequestTokens: 1 },
+					chatapi: { streamChat: vi.fn() },
+				} as any,
+				sessionsRef: { current: [session] },
+				messagesRef: { current: [] },
+				patchRuntime,
+				ui: {
+					...makeDeps().ui,
+					selectedProfileIds: new Set(["p1"]),
+				},
+			});
+			const { result } = renderHook(() => useMessageActions(deps));
+			await act(async () => {
+				await result.current.handleSend("too large");
+			});
+
+			expect(patchRuntime).toHaveBeenLastCalledWith(
+				"session-1",
+				expect.objectContaining({
+					isStreaming: false,
+					controller: null,
+				}),
+			);
+		});
+
 		it("attributes remote user messages in history", async () => {
 			const streamChat = vi.fn(async function* () {
 				yield "response";

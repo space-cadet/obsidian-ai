@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { OpenResponsesLoop } from "../OpenResponsesLoop";
 import { estimateTokens } from "../../context/tokenEstimator";
+import { parseOpenResponsesStream } from "../../api/OpenResponsesParser";
+import type { ToolCall } from "../types";
 
 describe("OpenResponsesLoop", () => {
 	it("bounds an oversized result in the immediate continuation", async () => {
@@ -229,6 +231,112 @@ describe("OpenResponsesLoop", () => {
 		await expect(
 			loop.run([], [], new AbortController().signal),
 		).resolves.toBe("Handled");
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it("correlates item_id and call_id across streamed deltas, emits partial arguments, and executes once", async () => {
+		const sseChunks = [
+			'event: response.output_item.added\ndata: {"item":{"id":"fc_item_1","type":"function_call","call_id":"call_1","name":"read_note","arguments":""}}\n\n',
+			'event: response.function_call_arguments.delta\ndata: {"item_id":"fc_item_1","delta":"{\\"path\\":"}\n\n',
+			'event: response.function_call_arguments.delta\ndata: {"item_id":"fc_item_1","delta":"\\"Notes/a.md\\"}"}\n\n',
+			'event: response.function_call_arguments.done\ndata: {"item_id":"fc_item_1","arguments":"{\\"path\\":\\"Notes/a.md\\"}"}\n\n',
+			'event: response.output_item.done\ndata: {"item":{"id":"fc_item_1","type":"function_call","call_id":"call_1","name":"read_note","arguments":"{\\"path\\":\\"Notes/a.md\\"}"}}\n\n',
+			'event: response.completed\ndata: {"id":"resp_1"}\n\n',
+		];
+		const encoder = new TextEncoder();
+		const stream = new ReadableStream<Uint8Array>({
+			start(controller) {
+				for (const chunk of sseChunks) {
+					controller.enqueue(encoder.encode(chunk));
+				}
+				controller.close();
+			},
+		});
+
+		const observedCalls: ToolCall[] = [];
+		const execute = vi.fn().mockResolvedValue({
+			success: true,
+			content: "note body",
+		});
+		const continueWithToolResult = vi
+			.fn()
+			.mockImplementation(async function* () {
+				yield { type: "text-delta" as const, delta: "Done" };
+				yield { type: "finish" as const, response_id: "resp_2" };
+			});
+		const loop = new OpenResponsesLoop({
+			agentApi: {
+				streamAgentResponse: vi
+					.fn()
+					.mockImplementation(() =>
+						parseOpenResponsesStream(stream.getReader()),
+					),
+				continueWithToolResult,
+			} as any,
+			toolExecutor: { execute } as any,
+			maxSteps: 2,
+			autoApprove: true,
+			onToolCall: (call) => observedCalls.push(call),
+		});
+
+		await expect(
+			loop.run([], [], new AbortController().signal),
+		).resolves.toBe("Done");
+
+		expect(execute).toHaveBeenCalledTimes(1);
+		expect(execute).toHaveBeenCalledWith(
+			expect.objectContaining({
+				toolCallId: "call_1",
+				toolName: "read_note",
+				args: { path: "Notes/a.md" },
+			}),
+			expect.any(AbortSignal),
+		);
+		expect(
+			observedCalls.some(
+				(c) =>
+					c.isProvisional &&
+					c.toolCallId === "call_1" &&
+					c.partialArgsText === '{"path":',
+			),
+		).toBe(true);
+		expect(continueWithToolResult).toHaveBeenCalledWith(
+			"resp_1",
+			[expect.objectContaining({ call_id: "call_1" })],
+			expect.anything(),
+			expect.anything(),
+		);
+	});
+
+	it("does not execute unfinalized provisional function calls when a stream stops early", async () => {
+		const execute = vi.fn();
+		const loop = new OpenResponsesLoop({
+			agentApi: {
+				streamAgentResponse: vi
+					.fn()
+					.mockImplementation(async function* () {
+						yield {
+							type: "function_call" as const,
+							call_id: "call_incomplete",
+							item_id: "fc_incomplete",
+							name: "read_note",
+							arguments: "",
+						};
+						yield {
+							type: "function_call_arguments_delta" as const,
+							call_id: "fc_incomplete",
+							item_id: "fc_incomplete",
+							delta: '{"path":"partial',
+						};
+					}),
+				continueWithToolResult: vi.fn(),
+			} as any,
+			toolExecutor: { execute } as any,
+			maxSteps: 2,
+			autoApprove: true,
+		});
+
+		await loop.run([], [], new AbortController().signal);
 		expect(execute).not.toHaveBeenCalled();
 	});
 });

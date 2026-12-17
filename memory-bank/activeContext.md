@@ -1,16 +1,26 @@
 # Active Context
 
-*Last Updated: 2026-12-18 00:23:00 IST*
+*Last Updated: 2026-12-18 00:45:00 IST*
 
 ## 2026-12-18 — T20/T60e/T48/T15/T17a Streaming export, tool-call streaming, compaction UX, and Android fixes
 
-- **Streaming chat export (T20)**: Replaced monolithic in-memory export string construction with incremental `write`/`append` streaming (`streamChatExportToSink`) across `md`, `json`, and `jsonl`, with per-session unhydrated peeking, event-loop yielding, upfront unique filename resolution, and live progress. Validated live on Android with a 162 MiB export (319/319 sessions, 3,615 messages, 0 empty sessions, valid JSON).
-- **Tool-call streaming (T60e)**: Forwarded `tool-input-start`/`delta`/`end` (direct providers) and `function_call_arguments.delta`/`done` (OpenResponses), added provisional *"Preparing…"* tool cards with in-place upsert, and fixed `<StreamingBubble>` gating in `ChatMessages.tsx` when tool calls arrive before text. Confirmed working live on Android.
-- **Compaction, `!debug` UX & PDF elision (T48/T48c/T15)**: Added active `session_id` + compacted range retrieval hint to `formatCompactionSummary`, attachment/media token weight to compaction estimation, an inline `Compacted N earlier messages · View summary` divider in the chat stream, `!debug compaction` + `!` command autocomplete popup, temporary modal display for `!debug` output, silent toast-only success for `!debug compact`, and PDF base64 replay elision in `historyBuilder.ts`.
-- **Chat UI & lifecycle fixes (T15)**: Added **Generate title** before **Generate tags** in the overflow menu, fixed the edit-resubmit race condition on tab switch during streaming, and suppressed spurious background auto-title error toasts (`{ silent: true }`).
+- **Streaming chat export (T20/T79)**: Ported incremental `write`/`append` streaming (`streamChatExportToSink` + `streamToVault`) into `src/chatArchive/` across `md`, `json`, and `jsonl`, preserving `main`'s Markdown YAML frontmatter metadata, `hydrated` stripping, and unreadable-chat warnings (`_messagesUnavailable` / `failedChats`).
+- **Tool-call streaming (T60e)**: Forwarded `tool-input-start`/`delta`/`end` (direct providers) and `function_call_arguments.delta`/`done` (OpenResponses), correlated OpenResponses `item_id` ↔ `call_id` with finalize-only execution, rendered provisional *"Preparing…"* tool cards with streaming partial arguments, and fixed `<StreamingBubble>` gating in `ChatMessages.tsx`.
+- **Compaction, `!debug` UX & PDF elision (T48/T48c/T15)**: Added active `session_id` + `start_message_index=0` retrieval hint to `formatCompactionSummary`, real attachment/media token weight to compaction planning and hysteresis, an inline `Compacted N earlier messages · View summary` divider in the chat stream, `!debug compaction` + `!` command autocomplete popup, temporary modal display for `!debug` output, toast-only success for `!debug compact`, and PDF base64 replay elision in `historyBuilder.ts`.
+- **Chat UI & lifecycle fixes (T15)**: Added **Generate title** before **Generate tags** in the overflow menu, scoped edit-state reset strictly to the specific edit being resubmitted, and suppressed spurious background auto-title error toasts (`{ silent: true }`).
 - **Live acceptance**: User confirmed **T17a** (Dataview) and **T69a** (Codex auth) work live.
-- **Verification**: `npm run build` and 37/37 focused tests pass; built `main.js` installed on Android (`Notes/typora-notes/.obsidian/plugins/chat-lab/`) with verified SHA-256. Uncommitted on branch `fix/streaming-chat-export` (unrelated T40 files preserved).
+- **Branch state**: Committed initial pass at `a7265e3` on `fix/streaming-chat-export`; merged `origin/main` (`674c028`) and applied all code-review fixes (795/795 Vitest tests across 97 suites + production esbuild pass; pending user commit; unrelated T40 tracked edits preserved in `git stash`).
 - See `sessions/2026-12-17-streaming-export-t60e-compaction.md` and `edits/2026-12-18/002300-T20-T60e-T48.md`.
+
+### 2026-12-14 — T79 chat export/import consolidation
+
+- Multi/all export now includes messages of unopened chats. Export and import
+  live in `src/chatArchive/`; Chat History has Import…, Select mode, bulk
+  Copy/Export with themed menus; import picker lists json/jsonl/md by name and
+  reads nothing until chosen; duplicate prompt; Markdown frontmatter.
+- "Select all N" follows the tag filter and search box.
+- Merged to `main` via PR #15 (`99512d2`). See [T79](tasks/T79.md),
+  [chat-archive](implementation-details/chat-archive.md).
 
 ## 2026-12-14 — T77 listing count confirmed
 

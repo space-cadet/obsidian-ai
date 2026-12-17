@@ -366,6 +366,10 @@ export class AgentLoop {
 			let stepText = "";
 			let stepReasoning = "";
 			const pendingCalls: ToolCall[] = [];
+			const provisionalInputs = new Map<
+				string,
+				{ toolName: string; partialArgsText: string }
+			>();
 			let stepProviderUsage: ProviderTokenUsage | undefined;
 			const requestBreakdown = budgetedMessages;
 
@@ -393,6 +397,10 @@ export class AgentLoop {
 					case "tool-input-start":
 						// Surface provisional tool card as soon as tool identity arrives;
 						// execution/approval remain strictly gated on complete tool-call.
+						provisionalInputs.set(event.toolCallId, {
+							toolName: event.toolName,
+							partialArgsText: "",
+						});
 						this.opts.onToolCall({
 							toolCallId: event.toolCallId,
 							toolName: event.toolName,
@@ -400,7 +408,24 @@ export class AgentLoop {
 							isProvisional: true,
 						});
 						break;
+					case "tool-input-delta": {
+						const provisional = provisionalInputs.get(
+							event.toolCallId,
+						);
+						if (provisional) {
+							provisional.partialArgsText += event.delta;
+							this.opts.onToolCall({
+								toolCallId: event.toolCallId,
+								toolName: provisional.toolName,
+								args: {},
+								isProvisional: true,
+								partialArgsText: provisional.partialArgsText,
+							});
+						}
+						break;
+					}
 					case "tool-call":
+						provisionalInputs.delete(event.call.toolCallId);
 						pendingCalls.push(event.call);
 						// Show a complete call as soon as the provider emits it. Tool
 						// execution and approval still wait until the stream step ends.

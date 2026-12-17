@@ -1,15 +1,18 @@
 # Session Cache
 
-*Last Updated: 2026-12-18 00:23:00 IST*
+*Last Updated: 2026-12-18 00:45:00 IST*
 
 ## 2026-12-18 — T20/T60e/T48/T15/T17a Streaming export, tool-call streaming, compaction UX, and Android fixes
 
-- Implemented streaming chat export (`md`/`json`/`jsonl`) with per-session unhydrated peeking; verified live on Android (162 MiB, 319 sessions, 3,615 messages).
-- Implemented T60e provisional tool-call streaming across direct providers and OpenResponses, plus `<StreamingBubble>` fix when tool calls precede text; verified live on Android.
-- Added compaction retrieval hint (`session_id` + compacted range), inline compaction divider pill with summary modal, `!debug compaction`, `!` autocomplete popup, temporary `!debug` modal, and PDF base64 replay elision.
-- Added **Generate title** to overflow menu, fixed edit-resubmit race on tab switch, and silenced background auto-title error toasts.
-- User confirmed T17a (Dataview) and T69a (Codex auth) work live. Build + 37 focused tests pass; installed on Android. Uncommitted on `fix/streaming-chat-export`.
+- Ported streaming chat export (`md`/`json`/`jsonl`) into `src/chatArchive/` (`streamChatExportToSink` + `streamToVault`), preserving Markdown YAML frontmatter, `hydrated` stripping, and unreadable-chat warnings/reporting.
+- Fixed OpenResponses `item_id` ↔ `call_id` correlation and finalize-only execution; added streaming partial-argument preview to provisional tool cards (T60e).
+- Fixed compaction media-token weighting and `start_message_index=0` retrieval hint; scoped edit-state reset on send to the specific edit being resubmitted.
+- Committed initial pass at `a7265e3` on `fix/streaming-chat-export`; merged `origin/main` (`674c028`) and addressed review findings (pending user commit; unrelated T40 tracked edits preserved in `git stash`).
 - See `sessions/2026-12-17-streaming-export-t60e-compaction.md`.
+
+## 2026-12-14 — T79 chat export/import consolidation
+
+- Merged to `main` via PR #15 (`99512d2`): `src/chatArchive/` is the one home for chat serialize/parse/save; Chat History has Import…, Select mode, bulk Copy/Export, Markdown YAML frontmatter, and unreadable-chat warnings. See [T79](tasks/T79.md) and [chat-archive](implementation-details/chat-archive.md).
 
 ## 2026-12-14 — T77 listing count confirmed
 

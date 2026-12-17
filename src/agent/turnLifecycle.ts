@@ -500,7 +500,7 @@ export class TurnLifecycle {
 				...messages,
 				userMsg,
 			]);
-			if (deps.activeSessionIdRef.current === currentActiveId) {
+			if (this.actions.consumePendingEdit(currentActiveId)) {
 				deps.ui.setIsEditing(false);
 				deps.ui.setOriginalMessages([]);
 				deps.ui.setEditMessageText("");
@@ -724,7 +724,7 @@ export class TurnLifecycle {
 			...messages,
 			userMsg,
 		]);
-		if (deps.activeSessionIdRef.current === currentActiveId) {
+		if (this.actions.consumePendingEdit(currentActiveId)) {
 			deps.ui.setIsEditing(false);
 			deps.ui.setOriginalMessages([]);
 			deps.ui.setEditMessageText("");
@@ -1032,11 +1032,13 @@ export class TurnLifecycle {
 					: 0,
 			},
 		});
-		if (modelHistoryResult.overBudget) {
-			throw new Error(
-				"The request exceeds the configured model context budget. Reduce the prompt or increase the request budget.",
-			);
-		}
+		// Thrown inside the try below: the runtime is already marked streaming,
+		// so throwing here would leave the composer disabled forever.
+		const budgetError = modelHistoryResult.overBudget
+			? new Error(
+					"The request exceeds the configured model context budget. Reduce the prompt or increase the request budget.",
+				)
+			: undefined;
 		const effectiveSystemPrompt = modelHistoryResult.messages.find(
 			(message) => message.role === "system",
 		)?.content;
@@ -1075,6 +1077,7 @@ export class TurnLifecycle {
 		};
 
 		try {
+			if (budgetError) throw budgetError;
 			if (isAgentProvider || (useTools && !slashCmd)) {
 				const result = await runChatTurn({
 					app: deps.plugin.app,
@@ -1408,9 +1411,11 @@ export class TurnLifecycle {
 				runningTokenTotal: 0,
 			});
 			if (deps.activeSessionIdRef.current === currentActiveId) {
-				deps.ui.setIsEditing(false);
-				deps.ui.setOriginalMessages([]);
-				deps.ui.setEditMessageText("");
+				if (this.actions.consumePendingEdit(currentActiveId)) {
+					deps.ui.setIsEditing(false);
+					deps.ui.setOriginalMessages([]);
+					deps.ui.setEditMessageText("");
+				}
 				deps.ui.setMessageAttachments([]);
 				deps.setContextItems([]);
 			}

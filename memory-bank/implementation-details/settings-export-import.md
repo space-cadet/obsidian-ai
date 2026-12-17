@@ -1,7 +1,7 @@
 # Settings Export/Import Implementation
 
 *Created: 2026-08-19*
-*Last Updated: 2026-08-19*
+*Last Updated: 2026-12-14 19:06:36 IST*
 
 ## Overview
 
@@ -10,7 +10,7 @@ Vault-native settings backup/restore that works on both desktop and mobile.
 ## Architecture
 
 ### Export
-- Uses `vault.adapter.write()` to save JSON to vault root
+- Saved with `saveToVault` (see [chat-archive](chat-archive.md)): export folder setting, vault `create`, timestamp retry only when the name exists
 - Filename: `chat-lab-settings-YYYY-MM-DDTHH-MM-SS.json`
 - Two modes:
   - **Standard:** API keys replaced with `***`
